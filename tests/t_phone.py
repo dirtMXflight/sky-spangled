@@ -5,7 +5,7 @@ overlapping HUD boxes, anything off screen, pop-ups on buttons, or the player's 
 Usage: python3 t_phone.py [url]   (default: the test web copy on :9160)"""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
-from common import Checks, browser, kit_device, PHONE_SIZES, layout_js, SITE
+from common import Checks, browser, kit_device, PHONE_SIZES, layout_js, SITE, shot
 
 CHECK = layout_js(['.stats.raceonly', '.stats.freeonly', '#mini', '#guide', '#menuBtn', '#view', '#mute', '#resetBtn', '.gauge', '#gchip', '.joy', '.thr', '.tb', '#pens div', '#toast', '#chHud'],
                   pad=2, vehicle='new THREE.Vector3(player.x, player.y, player.z)', vehicle_pad=(20, 14),
@@ -28,7 +28,7 @@ async def main():
                   toast('Gate missed', 'Fly through the next one');
                   for (let i = 0; i < 150; i++) {{ update(1/60); draw(1/60); }} }}"""); await page.wait_for_timeout(500)
                 r = await page.evaluate(CHECK)
-                await page.screenshot(path=f'/tmp/ph_{name}_{vmode}.png')
+                await shot(page, f'/tmp/ph_{name}_{vmode}.png')
                 ok = not r['hits'] and not r['off'] and not r['cover'] and r['free']
                 ck(f'{name} {w}x{h} {scene}', ok, json.dumps(r))
             ck(f'{name} no page errors', not [l for l in logs if 'PAGEERROR' in l], logs[:3])

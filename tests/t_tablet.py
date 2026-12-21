@@ -4,7 +4,7 @@ orientations (the shared list in arcade-online/kit/arcadetest.py). Touch mode tu
 Usage: python3 t_tablet.py [url]   (default: the test web copy on :9160)"""
 import asyncio, json, sys
 from playwright.async_api import async_playwright
-from common import Checks, browser, kit_device, TABLETS, layout_js, SITE
+from common import Checks, browser, kit_device, TABLETS, layout_js, SITE, shot
 
 # .tbtns is the strip that holds the touch buttons, so it overlaps them by design
 HUD = layout_js(['.stats.raceonly', '#mini', '.joy', '.thr', '#boostBtn', '.tbtns', '#gchip', '.gauge', '#guide', '.tb'],
@@ -23,11 +23,11 @@ async def main():
               return { ctl: save.ctl, coarse: matchMedia('(pointer:coarse)').matches, hscroll: document.documentElement.scrollWidth > innerWidth + 1 }; }""")
             ck(f'{name} touch detected, touch controls on by themselves', info['coarse'] and info['ctl'] == 'touch', info)
             ck(f'{name} menu: no sideways scroll', not info['hscroll'], info)
-            await page.screenshot(path=f'/tmp/tab_{name}_menu.png')
+            await shot(page, f'/tmp/tab_{name}_menu.png')
             await page.evaluate("() => { setCtl('touch'); selectMap(0); setMode('race'); testPilot = true; startRace(); for (let i = 0; i < 500; i++) update(1/60); for (let i = 0; i < 20; i++) { update(1/60); draw(1/60); } }")
             r = await page.evaluate(HUD)
             ck(f'{name} {w}x{h} race HUD: no overlaps, nothing off screen, no phone layout or sideways tip', not r['hits'] and not r['off'] and not r['phone'] and not r['tip'] and not r['hscroll'], json.dumps(r))
-            await page.screenshot(path=f'/tmp/tab_{name}_race.png')
+            await shot(page, f'/tmp/tab_{name}_race.png')
             ck(f'{name} no page errors', not [l for l in logs if 'PAGEERROR' in l], logs[:3])
             await ctx.close()
         await br.close()
