@@ -97,6 +97,9 @@ async def main():
         check('challenge link carries an id', len(link.split('#ch=')[1].split('~')[0]) == 20, link)
         local = link.replace('https://example.github.io/sky-spangled/', SITE)
         await B.goto('about:blank'); await B.goto(local); await B.wait_for_timeout(2000); await B.evaluate("() => { loopOn = false; }")
+        # the ghost loads in the background after sign-in; a slow machine (CI) needs more than 2 s
+        try: await B.wait_for_function("() => !!(OL.ch && OL.ch.ghost)", timeout=10000)
+        except Exception: pass
         check('B (not on the special board) still gets the ghost', await B.evaluate("() => !!(OL.ch && OL.ch.ghost)"))
         # ---- device C recovers A's pilot: boards come along ----
         cctx, C, clogs = await device(br)
