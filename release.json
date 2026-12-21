@@ -1,0 +1,34 @@
+{
+  "name": "Sky Spangled",
+  "slug": "sky-spangled",
+  "version_file": "src/g1_core.js",
+  "offline": "Sky Spangled {v}.html",
+  "build": [
+    "python3 {root}/src/build.py {offline}",
+    "python3 {root}/src/build.py {build}/index.html --online",
+    "python3 {root}/src/build.py {web} --online"
+  ],
+  "rules_built": "build/firestore.rules",
+  "prepare": [
+    "mkdir -p {build}/dd && python3 {repos}/dust-devil-mx/src/build.py {build}/dd/index.html --online"
+  ],
+  "launchlink": {
+    "ids": ["canyon", "harbor", "farm", "lake"],
+    "cur": "MAP.id",
+    "save_key": "skyspangled.v1",
+    "remembers_map": true,
+    "foreign_query": "?map=pine&map=canyon"
+  },
+  "tests": [
+    {"id": "race", "group": "Game", "label": "Every map x speed on autopilot", "cmd": "python3 tests/t_race.py"},
+    {"id": "keys", "group": "Keyboard", "label": "Keyboard play same as previous release", "cmd": "python3 tests/t_keys.py {old} {new}", "needs_baseline": true},
+    {"id": "phone", "group": "Layout", "label": "10 phone sizes x chase / cockpit / free", "cmd": "python3 tests/t_phone.py"},
+    {"id": "tablet", "group": "Layout", "label": "iPad, Galaxy and Fire tablets", "cmd": "python3 tests/t_tablet.py"},
+    {"id": "online", "group": "Online", "label": "Whole online flow against the mock", "cmd": "python3 tests/t_online.py"},
+    {"id": "shared", "group": "Online", "label": "Sky and Dust Devil on one address", "cmd": "python3 tests/t_shared.py"},
+    {"id": "playnow", "group": "Online", "label": "Play now first on My pilot", "cmd": "python3 {kit}/t_playnow.py {web_url} {offline}"},
+    {"id": "launchlink", "group": "Online", "label": "Launch Pad ?map= and More games", "cmd": "python3 {kit}/t_launchlink.py {game_json} {offline} {web_url}"},
+    {"id": "redteam", "group": "Red team", "label": "Hacked client: Sky paths, links, tips", "cmd": "python3 tests/t_redteam.py"},
+    {"id": "redteam_shared", "group": "Red team", "label": "Hacked client: shared backend paths", "cmd": "python3 {kit}/t_redteam_shared.py"}
+  ]
+}
