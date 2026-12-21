@@ -178,3 +178,27 @@ Measured with the autopilot on every track x speed x all 6 vehicles. Each floor 
 - **Moderator cleanup asks for confirmation.** Headless Chrome dismisses the dialog by default, so cleanup silently does nothing. Accept it in the test (`page.once('dialog', ...)`).
 - **The moderator can't create challenges.** The `ch/` and `chd/` rules have no moderator bypass for create. Seed test challenges as a linked pilot.
 - **A test module that runs its own `main()` at import** reruns the whole suite when another test borrows a helper from it. Guard with `if __name__ == "__main__"`.
+
+## 9. One shared online layer (Sky Spangled v16, Dec 21, 2026)
+
+**Where things live now**
+
+| Piece | Home |
+|---|---|
+| `online_core.js`, the shared online layer (core 1.1) | [dirtMXflight/arcade-online](https://github.com/dirtMXflight/arcade-online), the only copy to edit |
+| Sky Spangled's adapter | `src/sky_online.js` in this repo (about 300 lines: maps, `t_` collections, minimum times, plane ghosts, `ch/` challenges, race hooks, Sky's wording and self-test checks) |
+| Dust Devil's adapter | `src/dd_online.js` in dust-devil-mx |
+| Database rules, Firebase mock, this playbook | Still here in sky-spangled, because Dust Devil's `run_build.sh` reads the rules from this path. Moving them to arcade-online is a later, coordinated step. |
+
+Sky's `build.py` concatenates g1 to g4, then `online_core.js`, then `sky_online.js`. It finds the core at `../../arcade-online/online_core.js` (relative to `src/`), or at `--core PATH`, or at `ARCADE_ONLINE_CORE`, and stamps the core version and a short SHA-256 into the HTML.
+
+**What changed in the core for v16 (1.1):** the hardened cross-game import from v15 (`olReadOther`); imported pilots get local records the way an added pilot does; per-game screen text (`GAME.text`); no global `finite` helper; and the cleanup summary says "in every game". Dust Devil's suites pass against 1.1 unchanged (76 online, 99 red team).
+
+**Dust Devil still ships its own copy (core 1.0)** inside its repo. Its next release should switch its build to read `online_core.js` from arcade-online, then delete its local copy. See `docs/DUST-DEVIL-HANDOFF.md`.
+
+### v16 lessons
+
+- **Compare screens, not just behavior.** `tests/t_upgrade16.py` captures every online screen, the status line, every tip, the leaderboard, the privacy notice and the moderator page in the old and new builds, with the same state, on desktop and phone. It compares the text (codes and names normalized) and the overlay screenshots (under 1% of pixels may differ; recovery codes are masked). That's how the generic core wording ("play as you", "I already have a name", and "My pilot in Sky Spangled" on Sky's own pairing screen) was caught before release.
+- **Test the upgrade itself.** Serve the old build at `/v15.html` and the new one at `/index.html` on the same address, set up real state in the old one (sibling pilots, a special board, records, a time waiting in the queue, a challenge link), then open the new one. Wait for `OL.status === 'ready'` and an empty queue before checking: the start-up sign-in, pilot check and queue flush all run in the background.
+- **Check for clashing names before the first run.** Concatenated scripts share one global scope, and a duplicate `const` stops the whole file. A small script that lists every top-level name declared in more than one part found it right away.
+- **Tips may be added, never changed.** The screen test allows new tips on buttons, but every old tip must still be there word for word.
