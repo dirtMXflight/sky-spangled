@@ -270,3 +270,28 @@ Test: `tests/t_playnow.py WEB_URL OFFLINE_FILE` (in both games): 6 sizes, from d
 - **The built-in browser may have no pilot**, so live checks there read the version, the core stamp, the Everyone board and a refused pilot list without claiming a name. The full check is still the moderator self-test.
 
 **Live after Sky v18 / Dust Devil v12 (Dec 21, 2026):** Sky's self-test passed 28/28 and Dust Devil's 37/37. `config/app` minVer is 18 and `config/ddmx` minVer is 12.
+
+## 12. One-command releases and the shared test kit (Dec 21, 2026)
+
+Releases now follow [arcade-online/RELEASE.md](https://github.com/dirtMXflight/arcade-online/blob/main/RELEASE.md). `python3 ../arcade-online/kit/release.py --bump "..."` bumps the version, builds both copies, runs every test the game lists in its `release.json` and prints the pass/fail table. GitHub Actions runs the same check on every pull request and push to `main` in both games, and the arcade-online **both games** workflow runs both games' checks against any core or kit change. No gameplay, core or rule change.
+
+**Where things live now**
+
+| Piece | Home |
+|---|---|
+| Release runner, Python helpers, phone and tablet sizes, layout and keyboard checks | `arcade-online/kit/` (`release.py`, `arcadetest.py`) |
+| Firebase mock | `arcade-online/kit/mockfb.js`, the only copy |
+| Shared tests: Play now, Launch Pad links, shared red team | `arcade-online/kit/t_*.py` |
+| Each game's own tests (race, keyboard, phone, tablet, online, own red team) | the game's `tests/`, listed in its `release.json` |
+| Database rules | still `src/firestore.rules.in` here |
+
+Sky's suites are now `t_online.py` (84), `t_redteam.py` (45) and `t_shared.py` (45). The old v12 tests, one-off version tests and committed screenshots are gone (still in git history, e.g. `git show aa40566:tests/t_upgrade16.py` for the screen-comparison method).
+
+### Lessons
+
+- **The keyboard check compares with the live release**, not a hand-picked old version: `git show origin/main:index.html` against the new `index.html`, both opened from disk with `online-config.js` refused so they run offline. A 0.1% change to the physics step fails all 8 Sky runs, so it's sensitive enough.
+- **A test that only prints can't gate a release.** Sky's tablet, phone and race tests printed results with no exit code. Every test now exits 1 on any failure, and the runner reads the exit code, not the text.
+- **Count check lines exactly.** `FAILS: []` at the end of a test starts with "FAIL". Count `PASS ` and `FAIL ` with the space.
+- **Some shared reads are allowed on purpose.** Listing a board's members and reading a recovery key by hash both need the secret code, because the ids are its hash. The shared red team marks those as legit. It also records that a pilot's own devices may store any board ids in their private board list (`ownPrivAnyIds`): harmless to others, but the rules don't check the format.
+- **Pre-cloned repos can have stale remote refs.** Run `git fetch origin` before comparing with `origin/main`.
+- **Keep ports to one runner at a time.** Both games use 9150 and 9160. The runner refuses to start if they're busy and stops its own servers by PID.
