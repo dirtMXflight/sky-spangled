@@ -73,7 +73,7 @@ const CODE_WORDS = ['APPLE', 'ARROW', 'BACON', 'BADGE', 'BANJO', 'BEACH', 'BERRY
 /* ---------- local online state (separate key from the game save) ---------- */
 const OL_KEY = 'skyspangled.online.v1';
 const OL_SCHEMA = 1;
-const ARTIFACT_URL = 'https://claude.ai/artifact/Y2kLDuGnsuypHBxATk1kvv';   // offline copies share this link when no web address is set up
+const ARTIFACT_URL = 'https://dirtmxflight.github.io/sky-spangled/';   // the family's web copy: offline copies and the claude.ai link share this address
 const MAP_IDS = ['canyon', 'harbor', 'farm', 'lake'];
 const ol = (() => {
   let s = {};
