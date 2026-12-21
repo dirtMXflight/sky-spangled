@@ -252,3 +252,17 @@ Test for both: `tests/t_launchlink.py sky|dd OFFLINE_FILE WEB_URL` (maps, hostil
 - **Give each hand-stepped run its own browser.** After about 800 stepped frames in software GL, the next page load in the same browser can hang on `load`.
 - **Artifact publishing can't read symlinked paths** such as `/home/claude/build`. Copy the offline file to a real path first.
 - **Live checks for these links:** open `/<game>/?map=<id>&cb=<n>` in the built-in browser, read `GAME_VERSION`, the current map, `OL.status` and `#moreGames`, then click More games and confirm Launch Pad's Beat the leader links.
+
+## 11. Play now on the rider page (online_core 1.2, Sky v18 / Dust Devil v12, Dec 21, 2026)
+
+A new player claims a name, sees the recovery code, taps "I wrote it down" and lands on My pilot / My rider. That page had nine buttons and the only way back to the game was Back at the very bottom. Kids didn't find it. Now **Play now** is a solid accent button right under the name. It closes the page and clicks the menu's `#start`, so it starts a race with whatever the menu shows, and the online layer's own Start guard still applies. Back and Escape still go to the menu without starting a race. `GAME.text.playBtn` / `playTip` can change the wording; neither game does. No rule change.
+
+Test: `tests/t_playnow.py WEB_URL OFFLINE_FILE` (in both games): 6 sizes, from desktop down to the 852×260 Claude app view. It checks that Play now is the first `.go` button, is on screen with no scrolling, has a tip, and starts a race. It also checks that Back is still last, that Escape and Back don't start a race, and that the offline copy has no Play now.
+
+### Lessons
+
+- **Design for where a new player lands, not for the menu.** Every first-time player sees the screen right after the name picker. Its first button should be the thing they came to do.
+- **In Sky, `t_online.py` and `t_redteam.py` are the old v12 tests** and fail against the v14+ screens. The current ones are `t_online14.py` (84 checks) and `t_redteam14.py` (45). Run those.
+- **Dust Devil's `t_offline.py` needs v8** at `/home/claude/scratch/versions/Dust Devil MX v8.html`. Project files have a copy under `Moved chats/Dust Devil MX-…/`.
+- **To build the previous release for keyboard checks**, use `git worktree add /tmp/old origin/main`, then `git show origin/main:online_core.js` from arcade-online, and build with `--core` pointing at that file.
+- **The built-in browser may have no pilot**, so live checks there read the version, the core stamp, the Everyone board and a refused pilot list without claiming a name. The full check is still the moderator self-test.
