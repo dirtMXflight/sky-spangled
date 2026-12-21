@@ -17,6 +17,10 @@ rules_version = '2';
 //   time, never listed. Times must beat the pilot's previous best and be above a minimum.
 // - Helpers take documents as arguments so each document is looked up once per write:
 //   Firestore allows at most 10 lookups per write and 20 per batch.
+// - One file for every game on this backend. Pilots, keys, pairs, links, priv, members and
+//   boards are shared. Each game adds only its own collections, additively: Sky Spangled has
+//   t_* times, ch/ and config/app; Dust Devil MX (added in its v9) has dd_* times, chd/ and
+//   config/ddmx. A change for one game must never alter another game's matches.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -95,6 +99,39 @@ service cloud.firestore {
         && d.pl is string && d.pl.size() <= 12
         && d.t is int && d.t >= minMs(d.sp) && d.t <= 3600000
         && d.pen is int && d.pen >= 0
+        && d.g is string && d.g.size() < 600000
+        && isDate(d.d) && d.v is int;
+    }
+
+    // ---------- Dust Devil MX helpers (added in Dust Devil v9) ----------
+    // minimum believable race time (milliseconds) per track and speed: keep in step with DD_MIN_MS in dd_online.js
+    // (55% of the fastest autopilot or computer rider measured on every track, speed and vehicle)
+    function ddMinMs(trk, sp) {
+      return {
+        'pine': {'regular': 45000, 'fast': 33000, 'mega': 25000},
+        'gulch': {'regular': 35000, 'fast': 25000, 'mega': 19000},
+        'arena': {'regular': 33000, 'fast': 23000, 'mega': 17000},
+        'country': {'regular': 132000, 'fast': 91000, 'mega': 67000},
+        'town': {'regular': 45000, 'fast': 30000, 'mega': 23000}
+      }[trk][sp];
+    }
+    function isDdTimes(coll) { return coll.matches('^dd_(pine|gulch|arena|country|town)_(regular|fast|mega)_(keys|touch)$'); }
+    function ddVehicle(v) { return v is string && v in ['bike', 'quad', 'buggy', 'truck', 'ufo', 'car']; }
+    function ddTimeOk(d, pilot, member, trk, sp) {
+      return d.keys().hasOnly(['n', 'g', 't', 'pl', 'd', 'v'])
+        && d.n == pilot.data.name && d.g == pilot.data.gid && member.data.g == pilot.data.gid
+        && d.t is int && d.t >= ddMinMs(trk, sp) && d.t <= 3600000
+        && ddVehicle(d.pl)
+        && isDate(d.d) && d.v is int;
+    }
+    function ddChallengeOk(d, pilot) {
+      return d.keys().hasOnly(['by', 'n', 'trk', 'sp', 'pl', 'ctl', 't', 'g', 'd', 'v'])
+        && d.n == pilot.data.name
+        && d.trk in ['pine', 'gulch', 'arena', 'country', 'town']
+        && d.sp in ['regular', 'fast', 'mega']
+        && d.ctl in ['keys', 'touch']
+        && ddVehicle(d.pl)
+        && d.t is int && d.t >= ddMinMs(d.trk, d.sp) && d.t <= 3600000
         && d.g is string && d.g.size() < 600000
         && isDate(d.d) && d.v is int;
     }
@@ -233,6 +270,19 @@ service cloud.firestore {
       allow delete: if isMod() || (signedIn() && linked(resource.data.by));
     }
 
+    // ---------- Dust Devil MX challenges with ghost replays (same design as ch above) ----------
+    match /chd/{id} {
+      allow get: if signedIn();
+      allow list: if isMod();
+      allow create: if signedIn()
+        && id.matches('^[A-Za-z0-9]{16,24}$')
+        && isPilotId(request.resource.data.by)
+        && linked(request.resource.data.by)
+        && ddChallengeOk(request.resource.data, get(pilotPath(request.resource.data.by)));
+      allow update: if false;
+      allow delete: if isMod() || (signedIn() && linked(resource.data.by));
+    }
+
     // ---------- boards ----------
     match /boards/{b} {
       allow get: if (signedIn() && (b == 'everyone' || resource != null)) || isMod();
@@ -255,6 +305,19 @@ service cloud.firestore {
           && timeOk(request.resource.data, get(pilotPath(p)), get(memberPath(b, p)), coll.split('_')[2])
           && (request.resource.data.t < resource.data.t || resource.data.g != request.resource.data.g);
         allow delete: if isTimes(coll) && (isMod() || (signedIn() && linked(p)));
+      }
+
+      // Dust Devil MX best times: one document per pilot in each dd_<track>_<speed>_<keys|touch> collection.
+      // A separate match (its own variable names) so the Sky Spangled block above stays exactly as it was.
+      match /{ddColl}/{ddP} {
+        allow get, list: if isDdTimes(ddColl) && (boardOk(b) || isMod());
+        allow create: if isDdTimes(ddColl) && boardOk(b) && linked(ddP)
+          && ddTimeOk(request.resource.data, get(pilotPath(ddP)), get(memberPath(b, ddP)), ddColl.split('_')[1], ddColl.split('_')[2]);
+        // an update must beat the old time, unless the old one belonged to an earlier pilot with the same name
+        allow update: if isDdTimes(ddColl) && boardOk(b) && linked(ddP)
+          && ddTimeOk(request.resource.data, get(pilotPath(ddP)), get(memberPath(b, ddP)), ddColl.split('_')[1], ddColl.split('_')[2])
+          && (request.resource.data.t < resource.data.t || resource.data.g != request.resource.data.g);
+        allow delete: if isDdTimes(ddColl) && (isMod() || (signedIn() && linked(ddP)));
       }
     }
   }
