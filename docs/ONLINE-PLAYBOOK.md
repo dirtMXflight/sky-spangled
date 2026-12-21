@@ -1,4 +1,4 @@
-# Online playbook: what Sky Spangled learned (v1 to v14)
+# Online playbook: what Sky Spangled learned (v1 to v14), and what Dust Devil MX added (v9)
 
 This is for anyone building another game on the same online setup, starting with Dust Devil MX. It covers how the online parts work, the rules every game on the shared backend must follow, and the phone, testing and deployment lessons that took many rounds to get right.
 
@@ -32,6 +32,10 @@ boards/{sha256(code)[0:32]}      special boards, created by the moderator, found
 boards/{b}/members/{p}           a pilot must join a board before posting times to it
 boards/{b}/t_<map>_<speed>_<keys|touch>/{p}    Sky Spangled best times
 ch/{id}                          Sky Spangled challenges with ghost replays
+config/app                       Sky Spangled minVer
+boards/{b}/dd_<track>_<speed>_<keys|touch>/{p} Dust Devil MX best times {n, g, t, pl (vehicle), d, v}
+chd/{id}                         Dust Devil MX challenges {by, n, trk, sp, pl, ctl, t, g (ghost), d, v}
+config/ddmx                      Dust Devil MX minVer
 ```
 
 ### Rules for any new game on this backend
@@ -40,7 +44,7 @@ ch/{id}                          Sky Spangled challenges with ghost replays
 2. **Share pilots, keys, pairs, links, priv, members and boards exactly as they are.** A pilot claimed in one game is the same pilot in every game. Joining the family board in one game joins it in all of them.
 3. **Pilot names come from the shared word lists** (`NAME_TITLES`, `NAME_ADJ`, `NAME_NOUN` in `g5_online.js`). The rules only accept names built from them. Copy the lists exactly. Changing them means changing every game and the rules together.
 4. **One rules file covers every game.** Before publishing, run both games' test suites against the combined rules. After publishing, run each game's live self-test.
-5. **Deleting a pilot must wipe that pilot's entries in every game's collections.** Sky Spangled v14 only wipes `t_` collections. When a second game adds collections, Sky Spangled needs a follow-up release that wipes those too, or the delete code moves into a shared module.
+5. **Deleting a pilot must wipe that pilot's entries in every game's collections.** Dust Devil MX v9 wipes both `dd_` and `t_` (and its moderator page does too). Sky Spangled v14 still wipes only `t_`: see the follow-ups in section 8.
 6. **Lookup limits:** Firestore allows 10 document lookups per write and 20 per batch. Write rule helpers that take documents as arguments, so each document is fetched once. Split big batches: delete times 4 per batch, approve pairing in 2 commits, remove other devices one at a time. The test mock counts lookups. Keep op ≤ 10 and batch ≤ 20.
 7. **Minimum believable times** go in the rules per track and class (Sky Spangled: regular 45 s, fast 32 s, mega 24 s). Measure them with the AI or autopilot, then set the floor clearly below the best real lap.
 
@@ -106,3 +110,61 @@ ch/{id}                          Sky Spangled challenges with ghost replays
 - All games share one free daily quota (about a few hundred active players a day). Blaze costs pennies at this size if it's ever needed.
 - On a shared device, siblings can pick each other's pilot. There's no per-pilot PIN, on purpose.
 - An old cached copy can't post under new rules until the player reloads. Bump `minVer` after each release.
+
+## 8. Dust Devil MX v9 on the shared backend
+
+Repo: https://github.com/dirtMXflight/dust-devil-mx · Live: https://dirtmxflight.github.io/dust-devil-mx/
+
+### What it added
+
+| Piece | Value |
+|---|---|
+| Times | `boards/{b}/dd_<track>_<speed>_<keys|touch>/{p}`. Tracks: pine, gulch, arena, country, town. Speeds: regular, fast, mega. 30 collections per board |
+| Time fields | `n, g, t, pl, d, v`. `pl` is the vehicle id (bike, quad, buggy, truck, ufo, car). No penalty field, so a Sky-shaped document is refused |
+| Challenges | `chd/{id}`, same design as `ch/`, fields `by, n, trk, sp, pl, ctl, t, g, d, v`. Ghost format `2:` (6 int16 values at 10 Hz: x/2, y/2, height x4, heading, lean, pitch x10000) |
+| Settings | `config/ddmx` `{minVer}`. The existing `config/{doc}` rule already covers it, so no rule change was needed |
+| Rules | 63 lines added, none changed: `ddMinMs`, `isDdTimes`, `ddVehicle`, `ddTimeOk`, `ddChallengeOk`, `match /chd/{id}` and a second `match /{ddColl}/{ddP}` inside `boards/{b}` |
+| Lookups | Worst case op 6, batch 12 (same as Sky) |
+
+"Class" in the time collections is the speed setting, as in Sky Spangled. The vehicle is stored with each time, like the plane.
+
+### Minimum believable times (ms)
+
+Measured with the autopilot on every track x speed x all 6 vehicles. Each floor is 55% of the fastest time by the player or any computer rider, rounded down to a whole second.
+
+| Track | Regular | Fast | Mega |
+|---|---|---|---|
+| Pine Ridge | 45000 | 33000 | 25000 |
+| Dry Gulch | 35000 | 25000 | 19000 |
+| Night Stadium | 33000 | 23000 | 17000 |
+| Big Country | 132000 | 91000 | 67000 |
+| Bay City | 45000 | 30000 | 23000 |
+
+### Code layout (for sharing later)
+
+- `src/online_core.js` is the game-agnostic layer: SHA-256, the word lists (copied exactly), REST calls, pilots, boards, pairing, recovery, the offline queue, sharing, the leaderboard overlay, the moderator page, tips and the shared self-test checks. It never names a game.
+- `src/dd_online.js` fills in a `GAME` descriptor and calls `olInit(GAME)`. The descriptor covers collections, minimum times, wording ("rider"), the time document, ghosts, challenge links, hooks into the game and the game's own self-test checks.
+- The game calls fixed hooks (`start`, `update`, `draw`, `finish`, `menu`, `results`). The offline copy runs the same code with online off.
+- A third game only needs its own adapter. Sky Spangled could move to `online_core.js` the same way.
+
+### New lessons
+
+- **Same web address, same sign-in.** Every game under `dirtmxflight.github.io` shares `localStorage`. Dust Devil reads Sky Spangled's `skyspangled.online.v1` (read only, never written) and imports its device sign-in and pilots, so a Sky pilot is ready in Dust Devil with no code. Game-specific state (queue, challenges) stays in each game's own key, because one game's queue must never be flushed by the other. Offline copies and the claude.ai artifact are different addresses and don't share.
+- **Add rules in a separate match.** A second `match /{ddColl}/{ddP}` with its own variable names leaves Sky's `/{coll}/{p}` block byte-identical. Overlapping matches are OR'd, and each guards itself with its own collection regex.
+- **Check live rules against git before pasting.** The published text is the rules file with comment lines and blank lines removed, plus one header comment line. Rebuild that exactly and compare SHA-256 with the console editor before changing anything, then again after Publish and a reload.
+- **Console deep links redirect.** `.../firestore/rules` lands on the project overview. Click Firestore, then the Rules tab (`.../firestore/databases/-default-/security/rules`).
+- **Ghost numbers must fit 16 bits.** Big Country is about 35,000 units across, so x4 scaling overflows. Dust Devil stores x/2.
+- **A chase-camera game puts the vehicle in the lower half of the open area.** Tips go at the top of the open area in portrait, not the bottom. The player's own name tag is hidden on phones. A floating chip (Dust Devil's power chip) must not be measured into the open area, or the layout feeds back on itself.
+- **Very short landscape phones (about 260 to 340 px tall) need the main button pinned.** `position:sticky; bottom:0` on Claim keeps it on screen with no scrolling.
+- **Prove keyboard play is unchanged.** Drive the old and new builds with the same scripted keys and a seeded `Math.random`, and compare position and camera every 40 frames. The old build has no `loopOn`, so reset the camera's eased values first.
+- **Test servers:** `pkill -f "http.server 9160"` also kills the shell running it, because its own command line matches. Kill by PID from `pgrep` instead.
+- **GitHub from the Claude workspace:** the session can't create repos through the API. `github.com/new` in the built-in browser works when the owner is signed in. Then attach the repo to the session with push access.
+- **Bots stuck on a blocked line:** respawning onto the nearest track point can trap a computer rider forever if the track line itself is blocked there. After a second stuck respawn, move it a few track points ahead.
+
+### Follow-ups Sky Spangled needs
+
+1. **Pilot delete must also wipe Dust Devil's data:** the 30 `dd_` collections on every board, and `chd/` challenges. Dust Devil's challenge ids are in `localStorage` key `dustdevilmx.online.v1` (`myCh`), readable from the same address. Keep 4 deletes per batch. The moderator delete and cleanup should cover `dd_` and `chd/` too, as Dust Devil's already cover `t_` and `ch/`.
+2. **Import pilots from Dust Devil on the same address,** the mirror of what Dust Devil does. Then a name claimed first in Dust Devil appears in Sky Spangled with no code.
+3. **Wording:** "I already have a pilot" could mention names from Dust Devil, as Dust Devil's picker mentions Sky Spangled.
+4. **Optional:** move Sky Spangled to `online_core.js` with a small adapter, so fixes land once for both games.
+5. **Optional:** the Sky self-test could check that a Dust Devil time still posts for the same pilot, as Dust Devil's checks a Sky time.
