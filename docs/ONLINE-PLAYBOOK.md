@@ -199,7 +199,7 @@ Sky's `build.py` concatenates g1 to g4, then `online_core.js`, then `sky_online.
 - A v9 challenge link still loads its ghost.
 - Every online screen has identical text, and the screenshots match v9 at 0.00% on desktop and phone.
 
-Its full suite also passed: online 76, red team 99, offline 9, races 16, phones 50, phone name picker 10, tablets 24. Now both games build from the one core.
+Its full suite also passed: online 76, red team 99, offline 9, races 16, phones 50, phone name picker 10, tablets 24. Now both games build from the one core. **Live after Dust Devil v10 (Dec 21, 2026):** the page reports `online_core.js 1.1`, Dust Devil's live self-test passed 37/37, `config/ddmx` minVer is 10, and `config/app` stays at 16.
 
 **Live after v16 (Dec 21, 2026):** Sky's self-test passed 28/28, including the Dust Devil time check. `config/app` minVer is 16 and `config/ddmx` minVer is 9. The live page reports `online_core.js 1.1`.
 
