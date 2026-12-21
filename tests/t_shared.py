@@ -133,7 +133,9 @@ async def main():
         check('only the one well-formed pilot is imported', ok_p, r['ps'])
         if ok_p:
             q = r['ps'][0]
-            check('its bad fields are cleaned (code, h, lost, boards)', q['code'] is None and q['h'] is None and q['lost'] is False
+            # lost must come back a real boolean, not the save's 'yes'. It may already be true: the start-up pilot
+            # check marks this made-up pilot lost once the server says it doesn't exist (sooner on a fast machine)
+            check('its bad fields are cleaned (code, h, lost, boards)', q['code'] is None and q['h'] is None and isinstance(q['lost'], bool)
                   and len(q['boards']) <= 8 and all(len(b['id']) == 32 for b in q['boards']) and all(len(b['name']) <= 40 for b in q['boards']), q)
         check('only well-formed challenge ids are kept', r['ch'] == ['GOODchallengeId12345'], r['ch'])
         check('no HTML reached the page', '<img' not in await page.evaluate("() => document.body.innerHTML.replace(/data-tip=\"[^\"]*\"/g, '')"))
