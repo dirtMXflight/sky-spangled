@@ -166,4 +166,5 @@ async def main():
             check('no page errors/external requests on ' + nm, not bad, str(bad[:5]))
         print('\nFAILS:', fails)
         await br.close()
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

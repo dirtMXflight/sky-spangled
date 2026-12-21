@@ -262,6 +262,14 @@ const P = {
 };
 const ALL_TIME_COLLS = [];
 for (const m of MAP_IDS) for (const sp of Object.keys(SPEEDS)) for (const c of ['keys', 'touch']) ALL_TIME_COLLS.push(P.timesColl(m, sp, c));
+/* Dust Devil MX shares this backend and the same pilots. Its best times live beside ours on every board, in
+   collections the shared rules match with ^dd_(pine|gulch|arena|country|town)_(regular|fast|mega)_(keys|touch)$.
+   Sky never posts there; it only wipes a pilot's entries when that pilot is deleted or leaves a board. */
+const DD_TRACKS = ['pine', 'gulch', 'arena', 'country', 'town'], DD_SPEEDS = ['regular', 'fast', 'mega'];
+const DD_TIME_COLLS = [];
+for (const t of DD_TRACKS) for (const sp of DD_SPEEDS) for (const c of ['keys', 'touch']) DD_TIME_COLLS.push('dd_' + t + '_' + sp + '_' + c);
+const EVERY_TIME_COLL = ALL_TIME_COLLS.concat(DD_TIME_COLLS);   // 24 + 30: a pilot's times in every game
+const DD_CH = id => 'chd/' + id;                                  // Dust Devil's challenges (ours are ch/)
 
 /* ---------- state helpers ----------
    A device can hold several pilots (brothers sharing a Chromebook). The menu's Pilot list
@@ -286,6 +294,61 @@ function addLocalPilot(rec) {   // keep the device's list and the local records 
   }
   save.cur = rec.name; writeSave();
   fillRiders(); updateProgress(); updateTrackRec(); buildPlanes();
+}
+/* ---------- Dust Devil MX on the same web address ----------
+   Every game under dirtmxflight.github.io shares localStorage, so Dust Devil's saved sign-in and
+   pilots are readable here. We only ever READ its key: its queue and challenge list stay its own,
+   and Sky never posts Dust Devil times. Anything malformed or hostile is dropped, and array sizes
+   are capped before any work so a huge value can't stall the game. */
+const DD_KEY = 'dustdevilmx.online.v1';
+const CH_ID_RE = /^[A-Za-z0-9]{16,24}$/;
+function ddSaved() {
+  const out = { ok: false, auth: null, pilots: [], myCh: [] };
+  let o;
+  try { o = JSON.parse(localStorage.getItem(DD_KEY) || 'null'); } catch (_) { return out; }
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+  if (Array.isArray(o.myCh)) out.myCh = o.myCh.slice(0, 200).filter(id => typeof id === 'string' && CH_ID_RE.test(id)).slice(0, 50);
+  const a = o.auth;
+  if (!(typeof o.v === 'number' && o.v >= 2 && a && typeof a === 'object' && typeof a.uid === 'string' && typeof a.refresh === 'string'
+    && a.uid.length > 0 && a.uid.length <= 128 && a.refresh.length > 0 && a.refresh.length <= 4096)) return out;
+  out.ok = true; out.auth = { uid: a.uid, refresh: a.refresh };
+  const pilots = Array.isArray(o.pilots) ? o.pilots.slice(0, 50) : [];
+  for (const p of pilots) {
+    // the same checks the rules make on a claimed name: from the word lists, and the id matches it
+    if (!p || typeof p !== 'object' || typeof p.name !== 'string' || !nameOk(p.name) || p.id !== pilotId(p.name)) continue;
+    if (typeof p.gid !== 'string' || !/^[A-Za-z0-9]{16}$/.test(p.gid)) continue;
+    const boards = (Array.isArray(p.boards) ? p.boards.slice(0, 50) : [])
+      .filter(b => b && typeof b.id === 'string' && /^[0-9a-f]{32}$/.test(b.id))
+      .map(b => ({ id: b.id, name: String(typeof b.name === 'string' ? b.name : 'Special board').slice(0, 40) })).slice(0, MAX_BOARDS);
+    out.pilots.push({ id: p.id, name: p.name, gid: p.gid,
+      code: typeof p.code === 'string' && p.code.length <= 60 ? p.code : null,
+      h: typeof p.h === 'string' && /^[0-9a-f]{64}$/.test(p.h) ? p.h : null,
+      boards, lost: p.lost === true });
+  }
+  return out;
+}
+// On start: pick up Dust Devil's device sign-in and pilots (the mirror of Dust Devil's olImportShared).
+// Returns how many pilots were added.
+function importDustDevil() {
+  const o = ddSaved();
+  if (!o.ok) return 0;
+  if (!ol.auth) ol.auth = { uid: o.auth.uid, refresh: o.auth.refresh };   // no sign-in here yet: share Dust Devil's
+  if (ol.auth.uid !== o.auth.uid) return 0;   // a different device identity: those pilots aren't linked to ours (use a recovery code)
+  let added = 0;
+  for (const p of o.pilots) {
+    if (ol.pilots.some(q => q.id === p.id)) continue;
+    ol.pilots.push(p); added++;
+    if (!save.riders[p.name]) {
+      // fresh local records, as when adding a pilot (the first pilot takes over the starter "Pilot 1" records)
+      const starter = Object.keys(save.riders).find(n => !ol.pilots.some(q => q.name === n));
+      if (starter && ol.pilots.length === 1) { save.riders[p.name] = save.riders[starter]; delete save.riders[starter]; }
+      else save.riders[p.name] = newPilot();
+    }
+  }
+  olWrite();
+  if (added && !ol.pilots.some(q => q.name === save.cur)) save.cur = ol.pilots[0].name;
+  if (added) writeSave();
+  return added;
 }
 function dropLocalPilot(id) {
   ol.pilots = (ol.pilots || []).filter(p => p.id !== id); ol.queue = ol.queue.filter(q => q.pid !== id); olWrite();
@@ -321,8 +384,9 @@ async function joinSpecialBoard(code) {
   }
   return info.name;
 }
-async function wipeBoardEntries(s, pilot, boardId) {   // a pilot's times and membership on one board, 4 deletes a batch (rules lookup limits)
-  for (let i = 0; i < ALL_TIME_COLLS.length; i += 4) await fsCommit(s, ALL_TIME_COLLS.slice(i, i + 4).map(c => wDel(P.time(boardId, c, pilot.id))));
+async function wipeBoardEntries(s, pilot, boardId) {   // a pilot's times (both games) and membership on one board
+  // 4 deletes a batch: each player delete costs 3 rules lookups, so a batch stays at 12 (limit 20)
+  for (let i = 0; i < EVERY_TIME_COLL.length; i += 4) await fsCommit(s, EVERY_TIME_COLL.slice(i, i + 4).map(c => wDel(P.time(boardId, c, pilot.id))));
   await fsCommit(s, [wDel(P.member(boardId, pilot.id))]);
 }
 async function leaveSpecialBoard(boardId) {
@@ -463,6 +527,8 @@ async function deletePilot() {
   const boardIds = new Set([PUBLIC_BOARD].concat((me.boards || []).map(b => b.id), (priv && priv.b) || []));
   for (const b of boardIds) await wipeBoardEntries(s, me, b);
   for (const id of ol.myCh) await fsCommit(s, [wDel(P.ch(id))]).catch(() => {});
+  // Dust Devil's challenges made on this device. Its list can hold other riders' ids too, so a refusal is fine.
+  for (const id of ddSaved().myCh) await fsCommit(s, [wDel(DD_CH(id))]).catch(() => {});
   // unlink the other devices one at a time (each keeps the device count honest), then the private records,
   // then this device's link together with the pilot itself
   const links = await fsList(s, P.pilot(pid), 'links');
@@ -834,11 +900,11 @@ function renderOnline(keepInputs) {
   if (olView === 'disabled') {
     h = '<p>This copy of the game is offline only. Pilot names, leaderboards and ghost challenges work on the web version:</p><p><b>' + escapeHtml(siteUrl()) + '</b></p>' + B('olClose', 'Back', 'ghost');
   } else if (olView === 'welcome' || olView === 'add') {
-    h = (olView === 'welcome' ? '<p>Welcome to Sky Spangled! Pick a pilot name. It shows on the leaderboards and goes with you to any phone or computer. It\'s made from fun words, so it never gives away who you are.</p>'
+    h = (olView === 'welcome' ? '<p>Welcome to Sky Spangled! Pick a pilot name. It shows on the leaderboards, goes with you to any phone or computer, and works in Dust Devil MX too. It\'s made from fun words, so it never gives away who you are.</p>'
       : '<p>Add another pilot on this device, for a brother or sister who shares it. Each pilot has their own name and records.</p>') +
-      pickerHtml() + '<p class="small">Once you claim a name, it\'s yours for good.</p>' +
+      pickerHtml() + '<p class="small">Once you claim a name, it\'s yours for good.' + (olView === 'welcome' ? ' Already have a name from Dust Devil MX? Tap I already have a pilot.' : '') + '</p>' +
       B('olClaim', 'Claim this name', '', 'Save this name as your pilot. Nobody else can use it after this') +
-      B('olHave', 'I already have a pilot', 'ghost', 'Use your pilot from another device, with a pairing code or your recovery code') +
+      B('olHave', 'I already have a pilot', 'ghost', 'Use your pilot from another device or your rider name from Dust Devil MX, with a pairing code or your recovery code') +
       B('olPriv', 'What we store', 'ghost', 'What the game saves, and what it never asks for') +
       (OL.status === 'offline' || olView === 'add' || (ol.pilots || []).length ? B('olClose', OL.status === 'offline' && olView === 'welcome' ? 'Play offline for now' : 'Back', 'ghost', 'You can pick a name later from My pilot') : '');
   } else if (olView === 'code') {
@@ -846,13 +912,14 @@ function renderOnline(keepInputs) {
       '<p><b>Write it down and keep it somewhere safe.</b> It moves your pilot to a new phone or computer. Anyone who has it can fly as you, so keep it secret, like a password.</p>' +
       B('olDone', 'I wrote it down', '', 'Go to your pilot page');
   } else if (olView === 'have') {
-    h = '<p><b>Have your other device?</b> Get a pairing code here, then approve it on the device you already fly on.</p>' + B('olPairStart', 'Get a pairing code', '', 'Shows a 6-letter code that works for 10 minutes') +
+    h = '<p>Your name from <b>Dust Devil MX</b> works here too: it\'s the same pilot in both games.</p>' +
+      '<p><b>Have your other device?</b> Get a pairing code here, then approve it on the device you already play on, in either game.</p>' + B('olPairStart', 'Get a pairing code', '', 'Shows a 6-letter code that works for 10 minutes') +
       '<p style="margin-top:18px"><b>Or type your recovery code:</b></p>' +
       '<input id="olCode" type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="TIGER-MAPLE-ROCKET-OCEAN-42" aria-label="Recovery code">' +
       B('olRecover', 'Use recovery code', '', 'Bring your pilot, records and boards to this device') + B('olBack', 'Back', 'ghost');
   } else if (olView === 'pairwait') {
     const left = olPair ? Math.max(0, Math.round((olPair.until - Date.now()) / 60000)) : 0;
-    h = '<p>On the device you already fly on, open <b>My pilot</b>, tap <b>Link another device</b> and type this code:</p><div class="olcode">' + (olPair ? olPair.code : '...') + '</div>' +
+    h = '<p>On the device you already play on, open <b>My pilot</b> here (or <b>My rider</b> in Dust Devil MX), tap <b>Link another device</b> and type this code:</p><div class="olcode">' + (olPair ? olPair.code : '...') + '</div>' +
       '<p class="small">Waiting for approval. The code works for ' + left + ' more minute' + (left === 1 ? '' : 's') + '.</p>' + B('olBack', 'Cancel', 'ghost');
   } else if (olView === 'pilot') {
     const boards = myBoards();
@@ -866,7 +933,7 @@ function renderOnline(keepInputs) {
       B('olNewCode', 'Get a new recovery code', 'ghost', 'Make a new code. The old one stops working') +
       B('olAdd', 'Add another pilot on this device', 'ghost', 'For a brother or sister who shares this device') +
       B('olPriv', 'What we store', 'ghost', 'What the game saves, and what it never asks for') +
-      B('olDel', 'Delete my pilot', 'ghost danger', 'Remove this pilot, its times and its challenges everywhere') + B('olClose', 'Back', 'ghost');
+      B('olDel', 'Delete my pilot', 'ghost danger', 'Remove this pilot, its times and its challenges in every game') + B('olClose', 'Back', 'ghost');
   } else if (olView === 'joinboard') {
     h = '<p>Special boards are private leaderboards for a family or group of friends. Type the board code you were given:</p>' +
       '<input id="olFam" type="text" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Board code" aria-label="Board code">' +
@@ -874,11 +941,11 @@ function renderOnline(keepInputs) {
   } else if (olView === 'showcode') {
     h = '<p>Your recovery code:</p><div class="olcode">' + escapeHtml(me.code) + '</div><p class="small">Keep it secret. Anyone who has it can fly as you.</p>' + B('olBack2', 'Back', 'ghost');
   } else if (olView === 'linkdev') {
-    h = '<p>On the new device, open the game, tap <b>I already have a pilot</b>, then <b>Get a pairing code</b>. Type the code it shows:</p>' +
+    h = '<p>On the new device, open Sky Spangled or Dust Devil MX, tap <b>I already have a pilot</b> (or <b>I already have a name</b>), then <b>Get a pairing code</b>. Type the code it shows:</p>' +
       '<input id="olPairIn" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6-letter code" aria-label="Pairing code">' +
       B('olApprove', 'Link it', '', 'The new device becomes this pilot too') + B('olBack2', 'Back', 'ghost');
   } else if (olView === 'del') {
-    h = '<p>Delete <b>' + escapeHtml(me.name) + '</b>? This removes the name, its best times on every board and its challenges, from every device. It can\'t be undone.</p>' +
+    h = '<p>Delete <b>' + escapeHtml(me.name) + '</b>? This removes the name, its best times on every board and its challenges, in every game (Sky Spangled and Dust Devil MX) and on every device. It can\'t be undone.</p>' +
       B('olDelYes', 'Yes, delete my pilot', 'danger') + B('olBack2', 'Keep my pilot', 'ghost');
   }
   el.innerHTML = msg + h;
@@ -977,7 +1044,8 @@ async function admDeletePilot(s, pid) {
   const priv = await fsGet(s, P.privBoards(pid)), key = await fsGet(s, P.priv(pid));
   const boardIds = new Set([PUBLIC_BOARD].concat((priv && priv.b) || []));
   for (const b of boardIds) {
-    for (let i = 0; i < ALL_TIME_COLLS.length; i += 12) await fsCommit(s, ALL_TIME_COLLS.slice(i, i + 12).map(c => wDel(P.time(b, c, pid))));
+    // moderator deletes need no rules lookups, so 12 a batch is fine; both games' times
+    for (let i = 0; i < EVERY_TIME_COLL.length; i += 12) await fsCommit(s, EVERY_TIME_COLL.slice(i, i + 12).map(c => wDel(P.time(b, c, pid))));
     await fsCommit(s, [wDel(P.member(b, pid))]);
   }
   const links = await fsList(s, P.pilot(pid), 'links');
@@ -1001,7 +1069,7 @@ async function admListPilots() {
   const members = new Set((await fsList(s, P.board(adm.board), 'members')).map(m => m._id));
   const ps = adm.board === PUBLIC_BOARD ? all : all.filter(p => members.has(p._id));
   admLog('<b>' + ps.length + ' pilot(s) on ' + escapeHtml(adm.boardName) + '</b> (' + all.length + ' in total)<table class="admt">' + ps.map(p => '<tr><td>' + escapeHtml(p.name) + '</td><td>' + p.n + ' device(s)</td><td>last seen ' + escapeHtml(p.seen || '') +
-    '</td><td><button class="rbtn" data-reset="' + escapeHtml(p._id) + '" data-tip="Make a new recovery code for this pilot">Reset code</button> <button class="rbtn" data-del="' + escapeHtml(p._id) + '" data-tip="Delete this pilot and its times on every board">Delete</button></td></tr>').join('') + '</table>');
+    '</td><td><button class="rbtn" data-reset="' + escapeHtml(p._id) + '" data-tip="Make a new recovery code for this pilot">Reset code</button> <button class="rbtn" data-del="' + escapeHtml(p._id) + '" data-tip="Delete this pilot and its times on every board, in both games">Delete</button></td></tr>').join('') + '</table>');
   $('admOut').querySelectorAll('[data-reset]').forEach(x => x.onclick = () => admDo(async () => { const c = await admResetCode(await modSession(), x.dataset.reset); admLog('New recovery code for <b>' + escapeHtml(x.dataset.reset) + '</b>:<div class="olcode">' + c + '</div>Give it to the pilot. Their old code no longer works.'); }));
   $('admOut').querySelectorAll('[data-del]').forEach(x => x.onclick = () => { if (confirm('Delete pilot ' + x.dataset.del + ' and all their times?')) admDo(async () => { await admDeletePilot(await modSession(), x.dataset.del); await admListPilots(); }); });
 }
@@ -1020,17 +1088,21 @@ async function admCleanup() {
     const mem = await fsList(s, P.board(b._id), 'members'), deadM = mem.filter(m => live.get(m._id) !== m.g);
     for (let i = 0; i < deadM.length; i += 100) await fsCommit(s, deadM.slice(i, i + 100).map(m => wDel(P.member(b._id, m._id))));
     orphans += deadM.length;
-    for (const c of ALL_TIME_COLLS) {
+    for (const c of EVERY_TIME_COLL) {   // both games' times
       const rows = await fsList(s, P.board(b._id), c), dead = rows.filter(r => live.get(r._id) !== r.g);
       for (let i = 0; i < dead.length; i += 100) await fsCommit(s, dead.slice(i, i + 100).map(r => wDel(P.time(b._id, c, r._id))));
       orphans += dead.length;
     }
   }
-  const chs = await fsList(s, '', 'ch'), oldCh = chs.filter(c => !c.d || c.d < chCut || !live.has(c.by));
-  for (let i = 0; i < oldCh.length; i += 100) await fsCommit(s, oldCh.slice(i, i + 100).map(c => wDel(P.ch(c._id))));
+  let oldCh = 0;
+  for (const coll of ['ch', 'chd']) {   // our challenges and Dust Devil's: older than 60 days, or their pilot is gone
+    const chs = await fsList(s, '', coll), gone = chs.filter(c => !c.d || c.d < chCut || !live.has(c.by));
+    for (let i = 0; i < gone.length; i += 100) await fsCommit(s, gone.slice(i, i + 100).map(c => wDel(coll + '/' + c._id)));
+    oldCh += gone.length;
+  }
   const pairs = await fsList(s, '', 'pairs');
   if (pairs.length) await fsCommit(s, pairs.slice(0, 400).map(p => wDel(P.pair(p._id))));
-  admLog('Cleanup done: removed ' + old.length + ' pilot(s) not seen in 12 months, ' + orphans + ' leftover board entr(ies), ' + oldCh.length + ' old challenge(s) and ' + pairs.length + ' pairing code(s).');
+  admLog('Cleanup done: removed ' + old.length + ' pilot(s) not seen in 12 months, ' + orphans + ' leftover board entr(ies) in both games, ' + oldCh + ' old challenge(s) (both games) and ' + pairs.length + ' pairing code(s).');
 }
 /* Security self-test: plays the part of strangers and a cheater against the live database,
    and checks that the rules say no where they should. Cleans up after itself. */
@@ -1067,6 +1139,8 @@ async function admSelfTest() {
   ok('A time faster than the minimum is refused', await denied(fsCommit(A, [wCreate(P.time(PUBLIC_BOARD, coll, pid), tdata(1000))])));
   ok('Player A can post a real time', await allowed(fsCommit(A, [wCreate(P.time(PUBLIC_BOARD, coll, pid), tdata(100000))])));
   ok('A slower time can\'t replace a faster one', await denied(fsCommit(A, [wSet(P.time(PUBLIC_BOARD, coll, pid), tdata(120000))])));
+  // the shared rules still serve Dust Devil MX for the same pilot (removed by the moderator cleanup below)
+  ok('Dust Devil MX times still work for the same pilot', await allowed(fsCommit(A, [wCreate(P.time(PUBLIC_BOARD, 'dd_pine_regular_keys', pid), { n: name, g: gid, t: 120000, pl: 'bike', d, v: 9 })])));
   ok('Player B can\'t read A\'s device links', await denied(httpJson(fsRoot() + '/' + P.link(pid, A.uid), { headers: authHdr(Bx) })));
   ok('Player B can\'t read A\'s private records', await denied(httpJson(fsRoot() + '/' + P.priv(pid), { headers: authHdr(Bx) })));
   const pilotDoc = await fsGet(A, P.pilot(pid));
@@ -1204,6 +1278,7 @@ function readHash() {   // a challenge or the moderator page, from the address (
 }
 addEventListener('hashchange', readHash);
 (function olStart() {
+  if (olEnabled()) importDustDevil();   // before anything reads the pilot list or signs in
   fillRiders();
   readHash();
   olStatusLine();
