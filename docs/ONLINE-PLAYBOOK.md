@@ -161,10 +161,18 @@ Measured with the autopilot on every track x speed x all 6 vehicles. Each floor 
 - **GitHub from the Claude workspace:** the session can't create repos through the API. `github.com/new` in the built-in browser works when the owner is signed in. Then attach the repo to the session with push access.
 - **Bots stuck on a blocked line:** respawning onto the nearest track point can trap a computer rider forever if the track line itself is blocked there. After a second stuck respawn, move it a few track points ahead.
 
-### Follow-ups Sky Spangled needs
+### Follow-ups Sky Spangled needed (done in Sky Spangled v15)
 
-1. **Pilot delete must also wipe Dust Devil's data:** the 30 `dd_` collections on every board, and `chd/` challenges. Dust Devil's challenge ids are in `localStorage` key `dustdevilmx.online.v1` (`myCh`), readable from the same address. Keep 4 deletes per batch. The moderator delete and cleanup should cover `dd_` and `chd/` too, as Dust Devil's already cover `t_` and `ch/`.
-2. **Import pilots from Dust Devil on the same address,** the mirror of what Dust Devil does. Then a name claimed first in Dust Devil appears in Sky Spangled with no code.
-3. **Wording:** "I already have a pilot" could mention names from Dust Devil, as Dust Devil's picker mentions Sky Spangled.
-4. **Optional:** move Sky Spangled to `online_core.js` with a small adapter, so fixes land once for both games.
-5. **Optional:** the Sky self-test could check that a Dust Devil time still posts for the same pilot, as Dust Devil's checks a Sky time.
+1. **Done (v15).** Pilot delete wipes Dust Devil's data too: all 24 `t_` and all 30 `dd_` collections on every board (`EVERY_TIME_COLL`, 4 per batch, 12 lookups), plus each id in Dust Devil's `myCh` at `chd/{id}`. A refused delete is fine. Leaving a board also wipes both games' times there. The moderator delete covers all 54 at 12 per batch. Cleanup covers all 54 plus `ch/` and `chd/` (60 days, or the pilot is gone). The Times picker stays Sky-only.
+2. **Done (v15).** Sky imports Dust Devil pilots on the same address (`importDustDevil`, the mirror of `olImportShared`). It reads `dustdevilmx.online.v1` and never writes it. It adopts Dust Devil's sign-in when Sky has none. With the same uid it adds missing pilots with fresh records; with a different uid it imports nothing. Dust Devil's queue and `myCh` are never copied over.
+3. **Done (v15).** Wording: the first-launch picker, "I already have a pilot", both pairing screens and Delete all mention Dust Devil MX.
+4. **Still optional.** Move Sky Spangled to `online_core.js` with a small adapter (plan below).
+5. **Done (v15).** Sky's self-test checks that the same test pilot can post `dd_pine_regular_keys`, and the moderator delete cleans it up.
+
+### v15 lessons
+
+- **Clean another game's save as hostile input.** The loader caps array sizes before filtering (up to 50 pilots, 200 challenge ids), requires `v >= 2` and string uid/refresh of sane length, re-checks each name against the word lists and its id against the name, and keeps only 32-hex board ids. A test seeds 12 malformed saves (bad JSON, wrong types, 100,000-entry arrays, `__proto__` keys, HTML names) and checks they're all ignored with no errors.
+- **Serve both games from one test address** (`/` and `/dd/` on the same port), so the tests share localStorage the same way GitHub Pages does. That's how `t_shared15.py` proves an import in both directions, a delete across both games, and a byte-identical Dust Devil save.
+- **Moderator cleanup asks for confirmation.** Headless Chrome dismisses the dialog by default, so cleanup silently does nothing. Accept it in the test (`page.once('dialog', ...)`).
+- **The moderator can't create challenges.** The `ch/` and `chd/` rules have no moderator bypass for create. Seed test challenges as a linked pilot.
+- **A test module that runs its own `main()` at import** reruns the whole suite when another test borrows a helper from it. Guard with `if __name__ == "__main__"`.
