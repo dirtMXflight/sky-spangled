@@ -1,5 +1,7 @@
 # Handoff for Dust Devil MX: build from the shared online core
 
+**Status: done.** Dust Devil MX v10 (Dec 21, 2026) builds `online_core.js` 1.1 from arcade-online. Its local copy is deleted, and its live page reports `online_core.js 1.1 (sha256 9486441aa4d4)`, the same build as Sky Spangled v16. This file is kept for the record.
+
 Paste this into the Dust Devil MX chat when it's time for the next Dust Devil release.
 
 ---
