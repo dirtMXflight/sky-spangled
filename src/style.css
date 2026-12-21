@@ -384,3 +384,22 @@ body.phone #chHud{font-size:13px;padding:2px 8px}
   body.phone #toast{top:calc(env(safe-area-inset-top,0px) + 6px);bottom:auto;left:var(--top-mid,50%);max-width:var(--top-gap,30vw);font-size:clamp(14px,2.4vw,19px)}
   body.phone #toast small{font-size:11px;margin-top:2px}
 }
+
+/* ---------- v14: tips, name picker, boards ---------- */
+.tipbox{position:fixed;z-index:50;pointer-events:none;background:#fff;color:#14204a;font:600 14px/1.3 var(--body);padding:6px 9px;border-left:4px solid var(--accent);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.tipbox[hidden]{display:none}
+body.online #riderRen{display:none}
+.pkrow{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 8px}
+.pk select{width:100%;background:var(--opt);color:var(--text);border:1px solid var(--line);padding:8px;font:600 16px var(--body);border-radius:0}
+.pk select:focus{outline:2px solid var(--gold)}
+.olsec{margin:14px 0 4px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:700}
+#lbBoard{flex:1 1 100%}
+/* v14: name picker on short landscape phones: one row of word pickers and a smaller title, so Claim fits on screen */
+@media (max-height:500px) and (min-width:600px){
+  #online .card{width:min(720px,100%);padding-top:18px}
+  #online .card h2{font-size:34px}
+  .pkrow{grid-template-columns:repeat(4,1fr)}
+  #olPreview{font-size:26px!important;margin:4px 0!important}
+  #online .card p{font-size:14px;line-height:1.3;margin:4px 0}
+  #online .card::before{margin-bottom:12px}
+}

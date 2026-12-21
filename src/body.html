@@ -17,11 +17,11 @@
     <div class="side">
       <canvas id="mini"></canvas>
       <div class="sbtns">
-        <button class="btn" id="menuBtn" type="button">Menu</button>
-        <button class="btn" id="view" type="button">View: Chase</button>
-        <button class="btn" id="mute" type="button">Sound on</button>
-        <button class="btn touchonly" id="resetBtn" type="button">Reset</button>
-        <button class="btn touchonly" id="fsBtn" type="button">Full screen</button>
+        <button class="btn" id="menuBtn" data-tip="Pause and go back to the main menu" type="button">Menu</button>
+        <button class="btn" id="view" data-tip="Change the camera: chase, cockpit, wing or cinematic (keyboard: V)" type="button">View: Chase</button>
+        <button class="btn" id="mute" data-tip="Turn the sound on or off (keyboard: M)" type="button">Sound on</button>
+        <button class="btn touchonly" id="resetBtn" data-tip="Put your plane back on course if you get stuck (costs time in a race)" type="button">Reset</button>
+        <button class="btn touchonly" id="fsBtn" data-tip="Fill the whole screen" type="button">Full screen</button>
       </div>
     </div>
   </div>
@@ -41,14 +41,14 @@
       <div class="tright">
         <div class="tcol">
           <div class="tgrp freeonly">
-            <button class="tb sm" type="button" data-k="item" aria-label="Use item">ITEM</button>
+            <button class="tb sm" type="button" data-k="item" data-tip="Use the item from your last ? box" aria-label="Use item">ITEM</button>
           </div>
           <div class="tgrp">
-            <button class="tb sm" type="button" data-k="horn" aria-label="Horn">HORN</button>
-            <button class="tb sm" type="button" data-k="loop" aria-label="Do a loop">LOOP</button>
-            <button class="tb sm" type="button" data-k="smoke" aria-label="Smoke on or off">SMOKE</button>
+            <button class="tb sm" type="button" data-k="horn" data-tip="Honk the horn" aria-label="Horn">HORN</button>
+            <button class="tb sm" type="button" data-k="loop" data-tip="Fly a loop for trick points" aria-label="Do a loop">LOOP</button>
+            <button class="tb sm" type="button" data-k="smoke" data-tip="Turn the smoke trail on or off" aria-label="Smoke on or off">SMOKE</button>
           </div>
-          <button class="tb big" type="button" data-k="boost">BOOST</button>
+          <button class="tb big" type="button" data-k="boost" data-tip="Hold for a burst of speed while the boost bar lasts">BOOST</button>
         </div>
         <div class="thr" id="thr" role="slider" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100" aria-valuenow="60"><span>THR</span><i id="thrfill"></i></div>
       </div>
@@ -68,37 +68,37 @@
   <div class="card wide">
     <h1>Sky<span class="star">&#9733;</span><span>Spangled</span></h1>
     <p>Pick a map, a plane and how you want to fly.</p>
-    <div class="updbanner" id="updBanner" hidden>A newer version of the game is out. <button class="rbtn gold" id="updBtn" type="button">Refresh</button></div>
+    <div class="updbanner" id="updBanner" hidden>A newer version of the game is out. <button class="rbtn gold" id="updBtn" data-tip="Load the newest version of the game" type="button">Refresh</button></div>
     <div class="chbanner" id="chBanner" hidden></div>
     <div class="maplabel">Pilot</div>
     <div class="riderrow">
       <select id="riderSel" aria-label="Pilot name"></select>
-      <button class="rbtn" id="riderNew" type="button">New pilot</button>
-      <button class="rbtn" id="riderRen" type="button">Rename</button>
-      <button class="rbtn" id="recBtn" type="button">Records</button>
+      <button class="rbtn" id="riderNew" data-tip="Add a pilot for someone else who plays on this device" type="button">New pilot</button>
+      <button class="rbtn" id="riderRen" data-tip="Change this pilot's name" type="button">Rename</button>
+      <button class="rbtn" id="recBtn" data-tip="Best times, wins and tricks for every pilot on this device" type="button">Records</button>
     </div>
     <div class="maplabel">Online</div>
     <div class="riderrow">
-      <button class="rbtn" id="lbBtn" type="button">Leaderboard</button>
-      <button class="rbtn" id="olBtn" type="button">Online pilot</button>
-      <button class="rbtn" id="shareBtn" type="button">Share game</button>
+      <button class="rbtn" id="lbBtn" data-tip="See the best times on the Everyone board and your special boards" type="button">Leaderboard</button>
+      <button class="rbtn" id="olBtn" data-tip="Your pilot name, boards, devices and recovery code" type="button">My pilot</button>
+      <button class="rbtn" id="shareBtn" data-tip="Send a friend a link to the game" type="button">Share game</button>
     </div>
     <p class="olstatus" id="olStatus"></p>
     <div class="riderrow" id="nameRow" hidden>
       <input id="nameIn" type="text" maxlength="14" placeholder="Type your name" autocomplete="off" aria-label="Pilot name">
-      <button class="rbtn" id="nameOk" type="button">Save</button>
-      <button class="rbtn" id="nameCancel" type="button">Cancel</button>
+      <button class="rbtn" id="nameOk" data-tip="Save this name" type="button">Save</button>
+      <button class="rbtn" id="nameCancel" data-tip="Keep the old name" type="button">Cancel</button>
       <span id="nameMsg" class="nmsg"></span>
     </div>
     <div class="maplabel">Controls</div>
     <div class="ctls" role="radiogroup" aria-label="Controls">
-      <button class="ctl" type="button" role="radio" data-c="kb" aria-checked="true">Keyboard</button>
-      <button class="ctl" type="button" role="radio" data-c="touch" aria-checked="false">Touch screen</button>
+      <button class="ctl" type="button" role="radio" data-c="kb" data-tip="Fly with the keyboard (arrow keys or WASD)" aria-checked="true">Keyboard</button>
+      <button class="ctl" type="button" role="radio" data-c="touch" data-tip="Fly with the on-screen joystick and buttons" aria-checked="false">Touch screen</button>
     </div>
     <div class="maplabel">Graphics</div>
     <div class="ctls" role="radiogroup" aria-label="Graphics">
-      <button class="gq" type="button" role="radio" data-g="high" aria-checked="true">High: shadows and shine</button>
-      <button class="gq" type="button" role="radio" data-g="low" aria-checked="false">Low: fastest</button>
+      <button class="gq" type="button" role="radio" data-g="high" data-tip="Shadows and shiny water. Looks best" aria-checked="true">High: shadows and shine</button>
+      <button class="gq" type="button" role="radio" data-g="low" data-tip="Fewer effects so slower devices stay smooth" aria-checked="false">Low: fastest</button>
     </div>
     <label class="ag"><input type="checkbox" id="invert"> Invert up and down (arcade style: up arrow climbs). Leave it off for flight-sim style: push forward to dive, pull back to climb.</label>
     <div class="maplabel">Map</div>
@@ -108,21 +108,21 @@
     <div class="vehs" id="vehicles" role="radiogroup" aria-label="Plane"></div>
     <div class="maplabel">Mode</div>
     <div class="modes" role="radiogroup" aria-label="Game mode">
-      <button class="mode" type="button" role="radio" data-m="race" aria-checked="true"><small>Compete</small><b>Air race</b><span>Three laps through the pylon gates against five pilots. Mistakes add seconds to your time.</span></button>
-      <button class="mode" type="button" role="radio" data-m="free" aria-checked="false"><small>Explore</small><b>Free flying</b><span>Open sky over the whole map. Grab coins and rings, pop ? boxes for items, and hunt for secrets.</span></button>
+      <button class="mode" type="button" role="radio" data-m="race" data-tip="Three laps through the gates against five pilots" aria-checked="true"><small>Compete</small><b>Air race</b><span>Three laps through the pylon gates against five pilots. Mistakes add seconds to your time.</span></button>
+      <button class="mode" type="button" role="radio" data-m="free" data-tip="Fly anywhere, collect coins and hunt for secrets" aria-checked="false"><small>Explore</small><b>Free flying</b><span>Open sky over the whole map. Grab coins and rings, pop ? boxes for items, and hunt for secrets.</span></button>
     </div>
     <p class="prog" id="progress"></p>
     <div class="maplabel">Speed</div>
     <div class="speeds" role="radiogroup" aria-label="Speed">
-      <button class="spd" type="button" role="radio" data-sp="regular" aria-checked="true">Regular<small>up to 250 mph</small></button>
-      <button class="spd" type="button" role="radio" data-sp="fast" aria-checked="false">Fast<small>up to 350 mph</small></button>
-      <button class="spd" type="button" role="radio" data-sp="mega" aria-checked="false">Mega Fast<small>up to 480 mph</small></button>
+      <button class="spd" type="button" role="radio" data-sp="regular" data-tip="Normal speed. Best for learning a map" aria-checked="true">Regular<small>up to 250 mph</small></button>
+      <button class="spd" type="button" role="radio" data-sp="fast" data-tip="Faster planes and pilots" aria-checked="false">Fast<small>up to 350 mph</small></button>
+      <button class="spd" type="button" role="radio" data-sp="mega" data-tip="Top speed. Hard!" aria-checked="false">Mega Fast<small>up to 480 mph</small></button>
     </div>
     <div id="kartpick" hidden>
       <div class="maplabel">Power-ups</div>
       <div class="ctls" role="radiogroup" aria-label="Free flying power-ups">
-        <button class="kt" type="button" role="radio" data-kart="1" aria-checked="true">On: coins and items</button>
-        <button class="kt" type="button" role="radio" data-kart="0" aria-checked="false">Off: just fly</button>
+        <button class="kt" type="button" role="radio" data-kart="1" data-tip="Coins, rings and ? boxes appear while you fly" aria-checked="true">On: coins and items</button>
+        <button class="kt" type="button" role="radio" data-kart="0" data-tip="No pickups: just fly" aria-checked="false">Off: just fly</button>
       </div>
     </div>
     <div class="kbonly keygrid">
@@ -170,8 +170,8 @@
       <dt>Reset</dt><dd>Back above the course</dd>
       <dt>Gates</dt><dd>Blue: level. Red: wings on edge</dd>
     </dl>
-    <button class="go" id="start" type="button">Start race</button>
-    <div class="verrow"><span id="ver">Version 1</span><button class="vbtn" id="verBtn" type="button">What's new</button><button class="vbtn" id="privBtn" type="button">Privacy</button></div>
+    <button class="go" id="start" data-tip="Start flying with the map, plane and settings above" type="button">Start race</button>
+    <div class="verrow"><span id="ver">Version 1</span><button class="vbtn" id="verBtn" data-tip="What changed in each version of the game" type="button">What's new</button><button class="vbtn" id="privBtn" data-tip="What the game saves, and what it never asks for" type="button">Privacy</button></div>
     <ul class="whatsnew" id="whatsnew" hidden></ul>
   </div>
 </div>
@@ -180,8 +180,8 @@
   <div class="card">
     <h2>Paused</h2>
     <p id="pauseMsg">The game stopped hearing the keyboard, so it paused to keep you from crashing. Click or tap anywhere, or press any key, to keep flying.</p>
-    <button class="go" id="resume" type="button">Keep flying</button>
-    <button class="go ghost" id="pauseMenu" type="button">Back to menu</button>
+    <button class="go" id="resume" data-tip="Go back to flying" type="button">Keep flying</button>
+    <button class="go ghost" id="pauseMenu" data-tip="Leave this flight and go to the main menu" type="button">Back to menu</button>
   </div>
 </div>
 
@@ -190,7 +190,7 @@
     <h2>Records</h2>
     <p>Best times and scores for every pilot, map and mode.</p>
     <table class="rec"><tbody id="rectable"></tbody></table>
-    <button class="go" id="recClose" type="button">Back to menu</button>
+    <button class="go" id="recClose" data-tip="Go back to the main menu" type="button">Back to menu</button>
   </div>
 </div>
 
@@ -201,15 +201,15 @@
     <table><tbody id="rtable"></tbody></table>
     <div class="penlist" id="rpens"></div>
     <p class="ronline" id="rOnline" hidden></p>
-    <button class="go gold" id="chBtn" type="button" hidden>Challenge a friend</button>
-    <button class="go" id="again" type="button">Race again</button>
-    <button class="go ghost" id="change" type="button">Back to menu</button>
+    <button class="go gold" id="chBtn" data-tip="Text a friend a link to beat your time. On the web version they race your ghost" type="button" hidden>Challenge a friend</button>
+    <button class="go" id="again" data-tip="Fly the same race again" type="button">Race again</button>
+    <button class="go ghost" id="change" data-tip="Pick a different map, plane or mode" type="button">Back to menu</button>
   </div>
 </div>
 
 <div class="overlay" id="online" hidden>
   <div class="card">
-    <h2>Online pilot</h2>
+    <h2 id="olTitle">My pilot</h2>
     <div id="olBody"></div>
   </div>
 </div>
@@ -218,16 +218,19 @@
   <div class="card wide">
     <h2>Leaderboard</h2>
     <div class="lbtabs" role="radiogroup" aria-label="Controls">
-      <button class="lbtab" data-c="keys" role="radio" type="button">Keyboard</button>
-      <button class="lbtab" data-c="touch" role="radio" type="button">Touch</button>
+      <button class="lbtab" data-c="keys" data-tip="Times flown with a keyboard" role="radio" type="button">Keyboard</button>
+      <button class="lbtab" data-c="touch" data-tip="Times flown on a touch screen" role="radio" type="button">Touch</button>
+    </div>
+    <div class="riderrow">
+      <select id="lbBoard" aria-label="Board" data-tip="Everyone, or one of your special boards"></select>
     </div>
     <div class="riderrow">
       <select id="lbMap" aria-label="Map"></select>
       <select id="lbSp" aria-label="Speed"></select>
     </div>
     <table class="lb"><tbody id="lbBody"></tbody></table>
-    <p class="small">Best race time for each pilot, including penalties. Only times flown on this board count.</p>
-    <button class="go" id="lbClose" type="button">Back to menu</button>
+    <p class="small">Best race time for each pilot, including penalty seconds. Everyone is the public board; special boards are private boards you joined with a code.</p>
+    <button class="go" id="lbClose" data-tip="Go back to the main menu" type="button">Back to menu</button>
   </div>
 </div>
 
@@ -236,33 +239,34 @@
     <h2 id="shTitle">Share</h2>
     <textarea id="shText" rows="4" readonly aria-label="Message to share"></textarea>
     <a class="go" id="shSms" href="sms:">Text message</a>
-    <button class="go ghost" id="shCopy" type="button">Copy</button>
+    <button class="go ghost" id="shCopy" data-tip="Copy the message so you can paste it anywhere" type="button">Copy</button>
     <p class="small" id="shMsg"></p>
-    <button class="go ghost" id="shClose" type="button">Done</button>
+    <button class="go ghost" id="shClose" data-tip="Close this box" type="button">Done</button>
   </div>
 </div>
 
 <div class="overlay" id="privacy" hidden>
   <div class="card">
     <h2>What we store</h2>
-    <p><b>Offline:</b> pilot names, records and settings stay on this device only.</p>
-    <p><b>Online (only if your family turns it on):</b> your family's board stores your made-up pilot name, your best race times with the plane, map, speed and whether you used a keyboard or touch, the date of each time, and challenge ghost replays (the path your plane flew). Each device gets a random sign-in number so it can change only its own pilot.</p>
+    <p><b>Your pilot name</b> is made from fun words you pick, so it never gives away who you are. It's on the public <b>Everyone</b> leaderboard, which anyone who plays can see, and on any special board you join with a code.</p>
+    <p><b>Stored online:</b> the pilot name, best race times with the plane, map, speed and whether you used a keyboard or touch, the date of each time, the boards you joined, and challenge ghost replays (the path your plane flew). Each device gets a random sign-in number so it can change only its own pilot.</p>
     <p><b>We never ask for or store</b> real names, email, phone numbers, contacts, photos, locations or ages. There is no chat and no way to message other players. Sharing uses your own Messages app; the game never sees who you send to.</p>
-    <p>The game uses the random device number only to run the leaderboard, never to contact anyone or for ads. The family's moderator can delete any pilot. You can delete yours anytime under Online pilot. Pilots not seen for 12 months get removed.</p>
+    <p>The game uses the random device number only to run the leaderboards, never to contact anyone or for ads. The moderator can delete any pilot. You can delete yours anytime under My pilot. Pilots not seen for 12 months get removed. Offline, records and settings stay on your device.</p>
     <p class="small">Like any website, the web host (GitHub) and database (Google Firebase) log internet addresses for security. Other players can't see them.</p>
-    <button class="go" id="privClose" type="button">Got it</button>
+    <button class="go" id="privClose" data-tip="Close this box" type="button">Got it</button>
   </div>
 </div>
 
 <div class="overlay" id="admin" hidden>
   <div class="card wide">
     <h2>Moderator</h2>
-    <div class="riderrow"><input id="admEmail" type="email" placeholder="Moderator email" autocomplete="username" aria-label="Moderator email"><input id="admPass" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><button class="rbtn" id="admSign" type="button">Sign in</button></div>
-    <div class="riderrow"><input id="admFam" type="text" placeholder="Family code" autocomplete="off" aria-label="Family code"><button class="rbtn" id="admUse" type="button">Use code</button></div>
-    <div class="riderrow"><input id="admName" type="text" maxlength="40" placeholder="Board name, like Piper Family" aria-label="Board name"><button class="rbtn" id="admCreate" type="button">Create board</button></div>
-    <div class="riderrow"><button class="rbtn" id="admPilots" type="button">Pilots</button><select id="admColl" aria-label="Leaderboard"></select><button class="rbtn" id="admTimes" type="button">Times</button></div>
-    <div class="riderrow"><input id="admMinV" type="number" min="0" placeholder="Minimum version, like 10" aria-label="Minimum version"><button class="rbtn" id="admMin" type="button">Set</button></div>
-    <div class="riderrow"><button class="rbtn" id="admClean" type="button">Clean up old data</button><button class="rbtn gold" id="admTest" type="button">Run security self-test</button><button class="rbtn" id="admExit" type="button">Exit</button></div>
+    <div class="riderrow"><input id="admEmail" type="email" placeholder="Moderator email" autocomplete="username" aria-label="Moderator email"><input id="admPass" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><button class="rbtn" id="admSign" data-tip="Sign in with the moderator email and password" type="button">Sign in</button></div>
+    <p class="small" id="admBoardNow"></p>
+    <div class="riderrow"><button class="rbtn" id="admPub" data-tip="Manage the public Everyone board" type="button">Everyone board</button><input id="admFam" type="text" placeholder="Special board code" autocomplete="off" aria-label="Special board code"><button class="rbtn" id="admUse" data-tip="Manage the special board that uses this code (or get ready to create it)" type="button">Use code</button></div>
+    <div class="riderrow"><input id="admName" type="text" maxlength="40" placeholder="New board name, like Pieper Family" aria-label="Board name"><button class="rbtn" id="admCreate" data-tip="Create a new special board for the code above" type="button">Create board</button></div>
+    <div class="riderrow"><button class="rbtn" id="admPilots" data-tip="List the pilots on this board, reset codes or delete pilots" type="button">Pilots</button><select id="admColl" aria-label="Leaderboard"></select><button class="rbtn" id="admTimes" data-tip="List the times on the leaderboard picked to the left" type="button">Times</button></div>
+    <div class="riderrow"><input id="admMinV" type="number" min="0" placeholder="Minimum version, like 14" aria-label="Minimum version"><button class="rbtn" id="admMin" data-tip="Older copies of the game will show a Refresh banner" type="button">Set</button></div>
+    <div class="riderrow"><button class="rbtn" id="admClean" data-tip="Remove pilots not seen in 12 months, leftovers and old challenges" type="button">Clean up old data</button><button class="rbtn gold" id="admTest" data-tip="Try to break the database rules like a stranger or cheater would, and report what held" type="button">Run security self-test</button><button class="rbtn" id="admExit" data-tip="Leave the moderator page" type="button">Exit</button></div>
     <div id="admOut" class="admout"></div>
   </div>
 </div>
