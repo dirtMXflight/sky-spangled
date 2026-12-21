@@ -266,6 +266,21 @@ olInit({
   homeUrl: 'https://dirtmxflight.github.io/sky-spangled/',
   shareText: 'Come fly with me in Sky Spangled, a red, white and blue air race game. It runs right in the browser:',
   term: { one: 'pilot', One: 'Pilot', Playing: 'Flying' },
+  // Sky Spangled's own wording on the online screens (kept exactly as players saw it in v15)
+  text: {
+    welcome: '<p>Welcome to Sky Spangled! Pick a pilot name. It shows on the leaderboards, goes with you to any phone or computer, and works in Dust Devil MX too. It\'s made from fun words, so it never gives away who you are.</p>',
+    claimNote: 'Once you claim a name, it\'s yours for good. Already have a name from Dust Devil MX? Tap I already have a pilot.',
+    claimNoteAdd: 'Once you claim a name, it\'s yours for good.',
+    haveBtn: 'I already have a pilot',
+    haveTip: 'Use your pilot from another device or your rider name from Dust Devil MX, with a pairing code or your recovery code',
+    playAs: 'fly',
+    have: '<p>Your name from <b>Dust Devil MX</b> works here too: it\'s the same pilot in both games.</p>' +
+      '<p><b>Have your other device?</b> Get a pairing code here, then approve it on the device you already play on, in either game.</p>',
+    pairwait: '<p>On the device you already play on, open <b>My pilot</b> here (or <b>My rider</b> in Dust Devil MX), tap <b>Link another device</b> and type this code:</p>',
+    delTip: 'Remove this pilot, its times and its challenges in every game',
+    linkdev: '<p>On the new device, open Sky Spangled or Dust Devil MX, tap <b>I already have a pilot</b> (or <b>I already have a name</b>), then <b>Get a pairing code</b>. Type the code it shows:</p>',
+    del: me => '<p>Delete <b>' + escapeHtml(me.name) + '</b>? This removes the name, its best times on every board and its challenges, in every game (Sky Spangled and Dust Devil MX) and on every device. It can\'t be undone.</p>'
+  },
   olKey: 'skyspangled.online.v1',
   importKeys: ['dustdevilmx.online.v1'],                  // Dust Devil MX on the same web address: same device sign-in, same pilots
   importChallenges: [['dustdevilmx.online.v1', 'chd']],   // its challenge ids, so a delete here clears them too
