@@ -266,3 +266,5 @@ Test: `tests/t_playnow.py WEB_URL OFFLINE_FILE` (in both games): 6 sizes, from d
 - **Dust Devil's `t_offline.py` needs v8** at `/home/claude/scratch/versions/Dust Devil MX v8.html`. Project files have a copy under `Moved chats/Dust Devil MX-…/`.
 - **To build the previous release for keyboard checks**, use `git worktree add /tmp/old origin/main`, then `git show origin/main:online_core.js` from arcade-online, and build with `--core` pointing at that file.
 - **The built-in browser may have no pilot**, so live checks there read the version, the core stamp, the Everyone board and a refused pilot list without claiming a name. The full check is still the moderator self-test.
+
+**Live after Sky v18 / Dust Devil v12 (Dec 21, 2026):** Sky's self-test passed 28/28 and Dust Devil's 37/37. `config/app` minVer is 18 and `config/ddmx` minVer is 12.
