@@ -211,3 +211,32 @@ Its full suite also passed: online 76, red team 99, offline 9, races 16, phones 
 - **Tips may be added, never changed.** The screen test allows new tips on buttons, but every old tip must still be there word for word.
 - **Mask what's meant to differ before comparing screenshots** (from Dust Devil v10). Each build has to claim its own name, because names are unique, and a hover tip can land in the picture if the mouse rests on a button after a click. Replace the name's digits and the recovery code in the page, hide tips and move the mouse away. Then the comparison is 0.00%, and any real difference stands out.
 - **After a deploy, check the live page with a cache-busting address** (`?v=10`). The browser can keep serving the previous build's cached page for a few minutes, even after a plain fetch of `index.html` already returns the new one.
+
+## 10. Launch Pad, the game picker (Dec 21, 2026)
+
+Repo: [dirtMXflight/dirtmxflight.github.io](https://github.com/dirtMXflight/dirtmxflight.github.io) · Live: https://dirtmxflight.github.io/
+
+One page that lists the games from `games.json` (adding a game is one entry plus one picture, see its `ADDING-A-GAME.md`). It greets a returning pilot, shows each game's top 3 on the Everyone board, and has a Text a friend button. No rules change and no core change.
+
+### How it uses the online layer (read only)
+
+- It reads `skyspangled.online.v1` and `dustdevilmx.online.v1` with the same hostile-input checks as `olReadOther` (sizes capped, `v >= 2`, names re-checked against the word lists, ids against names, gid 16 alphanumeric, board ids 32 hex). It reads `skyspangled.v1` / `dustdevilmx.v1` `cur` to know who played last.
+- If a save has a device sign-in, it trades the refresh token for an access token, keeps that only in memory, and runs `runQuery` on `boards/everyone/<coll>` (ordered by `t`, limit 3) for each map's keys and touch collections. It writes nothing to localStorage or Firestore.
+- With no saved sign-in, it never calls `signUp`. The strips say "play one race online" instead, so a visit costs no accounts.
+- A refused refresh token shows "play a race"; a network error shows "couldn't load". It never marks pilots lost, because that's the games' job.
+
+### Lessons
+
+- **A user site (`<owner>.github.io`) turns on Pages by itself** from its default branch on the first push. The Pages API isn't reachable through the Claude workspace proxy, and it isn't needed.
+- **The Claude workspace can't reach `dirtmxflight.github.io`** unless the host is allowed. Run the live checks in the built-in browser instead. Its screenshots are saved under `/tmp/claude-tool-results/`, so they can be copied into project files.
+- **`aria-label` must contain the visible text** (axe `label-content-name-mismatch`). Use "Play now: Sky Spangled", not "Play Sky Spangled now".
+- **Top-level `const` isn't on `window`.** Tests should wait with `typeof LP !== "undefined" && LP.ready`, not `window.LP`.
+- **`Animation.finish()` throws on infinite animations.** Wrap it in try/catch when finishing animations before screenshots.
+- **Pillow reads `.woff2` fonts directly**, so the preview image can use the games' Anton without a TTF copy.
+- **"Failed to load resource" console errors are expected** when a test deliberately refuses a request. Track those as HTTP statuses, not page errors.
+
+### Follow-ups for the games' next releases
+
+1. Read `?map=<id>` on load and select that map. Launch Pad's "Beat the leader" links already send it (Sky `canyon`, Dust Devil `pine`); today's builds ignore it.
+2. Add a "More games" link to https://dirtmxflight.github.io/ in each game's menu.
+3. Optional: a Launch Pad sign-in the games could import, so leaders show before a first race. That needs an `online_core.js` change and both games' suites passing.
