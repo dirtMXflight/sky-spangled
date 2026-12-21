@@ -262,7 +262,7 @@ body[data-ctl="touch"] #pens div{font-size:18px}
 body[data-kart="0"] .kartonly{display:none!important}
 @media (max-height:560px),(max-width:560px){.rbtn,.kt{font-size:15px;padding:7px 9px}.riderrow{margin:0 0 8px}.rec{font-size:13px}.rec tr.rh td{font-size:18px}}
 .verrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0 4px;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700}
-.vbtn{background:none;border:0;color:var(--gold);font:700 13px var(--body);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;padding:4px 0;touch-action:manipulation}
+.vbtn{background:none;border:0;text-decoration:none;display:inline-block;color:var(--gold);font:700 13px var(--body);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;padding:4px 0;touch-action:manipulation}
 .vbtn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .whatsnew{margin:4px 0 14px;padding-left:18px;color:var(--muted);font-size:15px;line-height:1.35}
 .whatsnew li{margin:0 0 6px}.whatsnew b{color:var(--text);margin-right:6px}
