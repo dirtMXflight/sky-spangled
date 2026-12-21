@@ -243,6 +243,8 @@ One page that lists the games from `games.json` (adding a game is one entry plus
 
 Test for both: `tests/t_launchlink.py sky|dd OFFLINE_FILE WEB_URL` (maps, hostile values, favorite unchanged, link, no network offline, 14 screen sizes).
 
+**Live after Sky v17 / Dust Devil v11 (Dec 21, 2026):** Sky's self-test passed 28/28 and Dust Devil's 37/37. `config/app` minVer is 17 and `config/ddmx` minVer is 11.
+
 ### Lessons from Sky v17 / Dust Devil v11
 
 - **Bump Launch Pad's `?v=` on `launchpad.js` and `online-config.js` with every change.** GitHub Pages cached the old script for minutes after the v2 push.
