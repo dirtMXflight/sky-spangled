@@ -19,8 +19,9 @@ const finite = v => typeof v === 'number' && isFinite(v);
 /* ---------- version ----------
    Bump GAME_VERSION and add a CHANGELOG entry with every change.
    SAVE_SCHEMA only goes up when the saved-data layout changes (add a step to migrateSave). */
-const GAME_VERSION = 'v15';
+const GAME_VERSION = 'v16';
 const CHANGELOG = [
+  ['v16', 'Behind the scenes: Sky Spangled and Dust Devil MX now share the same online engine for pilot names, boards and leaderboards, so improvements to one game\'s online features reach both. Everything works the same as before, and your pilot, records and boards carry right over.'],
   ['v15', 'Sky Spangled and Dust Devil MX are teammates now! If you already have a rider name from Dust Devil MX on this phone or computer, it shows up here ready to fly, with no code to type. Pairing a new device works from either game. And deleting your pilot now clears your times in both games.'],
   ['v14', 'Everyone can race now! There is a public Everyone leaderboard for all players, and special boards (like your family board) still work with their own code. Pick your pilot name the first time you play, using the word pickers or Shuffle. That one name goes on every board you join and moves with you to any device. Brothers and sisters can each have their own pilot on a shared device. Hover over any button (or press and hold on a touch screen) for a tip.'],
   ['v13', 'Sky Spangled is online at dirtmxflight.github.io/sky-spangled. Share game and Challenge a friend now send that address from every copy, so friends always land on the version with leaderboards.'],

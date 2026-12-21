@@ -129,7 +129,7 @@ async def main():
         ]}
         await page.evaluate(f"() => {{ localStorage.clear(); localStorage.setItem('{DD_KEY}', {json.dumps(json.dumps(evil))}); }}")
         await page.reload(); await page.wait_for_timeout(1500)
-        r = await page.evaluate("() => ({ ps: ol.pilots, ch: ddSaved().myCh, opts: [...$('riderSel').options].map(o => o.textContent) })")
+        r = await page.evaluate("() => ({ ps: ol.pilots, ch: (typeof ddSaved === 'function' ? ddSaved() : olReadOther('dustdevilmx.online.v1')).myCh, opts: [...$('riderSel').options].map(o => o.textContent) })")
         ok_p = r['ps'] and len(r['ps']) == 1 and r['ps'][0]['name'] == 'Golden Falcon' and r['ps'][0]['gid'] == 'C' * 16
         check('only the one well-formed pilot is imported', ok_p, r['ps'])
         if ok_p:
@@ -173,7 +173,8 @@ async def main():
         check('cleanup removes orphaned chd/ challenges', 'chd/' + b['cid'] not in d)
         check('cleanup removes old ch/ challenges', 'ch/' + c['oldId'] not in d)
         check('cleanup keeps a live pilot\'s recent chd/ challenge and times', 'chd/' + c['cid'] in d and f"boards/everyone/dd_town_mega_touch/{c['pid']}" in d)
-        check('cleanup reports both games', 'both games' in await mod.inner_text('#admOut'), await mod.inner_text('#admOut'))
+        out_txt = await mod.inner_text('#admOut')
+        check('cleanup reports both games', any(w in out_txt for w in ('both games', 'every game')), out_txt)
         check('no page errors on the moderator page', not bad(mlogs), bad(mlogs)[:5])
         await mctx.close()
 
