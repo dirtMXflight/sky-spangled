@@ -196,6 +196,8 @@ Sky's `build.py` concatenates g1 to g4, then `online_core.js`, then `sky_online.
 
 **Dust Devil still ships its own copy (core 1.0)** inside its repo. Its next release should switch its build to read `online_core.js` from arcade-online, then delete its local copy. See `docs/DUST-DEVIL-HANDOFF.md`.
 
+**Live after v16 (Dec 21, 2026):** Sky's self-test passed 28/28, including the Dust Devil time check. `config/app` minVer is 16 and `config/ddmx` minVer is 9. The live page reports `online_core.js 1.1`.
+
 ### v16 lessons
 
 - **Compare screens, not just behavior.** `tests/t_upgrade16.py` captures every online screen, the status line, every tip, the leaderboard, the privacy notice and the moderator page in the old and new builds, with the same state, on desktop and phone. It compares the text (codes and names normalized) and the overlay screenshots (under 1% of pixels may differ; recovery codes are masked). That's how the generic core wording ("play as you", "I already have a name", and "My pilot in Sky Spangled" on Sky's own pairing screen) was caught before release.
