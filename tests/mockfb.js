@@ -1,10 +1,14 @@
-/* Local stand-in for Firebase Auth + Firestore REST, for testing Sky Spangled v10 offline.
+/* Local stand-in for Firebase Auth + Firestore REST, for testing every game on the shared backend
+   (Sky Spangled v10+, Dust Devil MX v9+) offline.
    - Implements the REST calls the game makes (signUp, signInWithPassword, token refresh,
      get, commit with preconditions and REQUEST_TIME transforms, runQuery, list).
    - Enforces a JavaScript mirror of firestore.rules, evaluated against the state before and
      after each batch, and counts every document lookup (no caching, the worst case) against
      Firestore's limits of 10 per write and 20 per batch.
-   Usage: node mockfb.js <port>   (MODUID account: mod@test.local / modpass123) */
+   Usage: node mockfb.js <port>   (MODUID account: mod@test.local / modpass123)
+   RULES=<path to a built firestore.rules> sets where the pilot-name pattern is read from
+   (default /home/claude/build/firestore.rules, where Sky Spangled's tests build it).
+   Keep this mirror in step with src/firestore.rules.in whenever either one changes. */
 const http = require('http');
 const PORT = +process.argv[2] || 9150;
 const PROJECT = 'demo-sky';
@@ -61,9 +65,15 @@ const isDate = s => isStr(s) && DATE.test(s);
 const hasOnly = (o, ks) => Object.keys(o).every(k => ks.includes(k));
 const MIN = { regular: 45000, fast: 32000, mega: 24000 };
 const TIMES = /^t_(canyon|harbor|farm|lake)_(regular|fast|mega)_(keys|touch)$/;
+// Dust Devil MX (ddMinMs, isDdTimes, ddVehicle in the rules)
+const DD_MIN = { pine: { regular: 45000, fast: 33000, mega: 25000 }, gulch: { regular: 35000, fast: 25000, mega: 19000 }, arena: { regular: 33000, fast: 23000, mega: 17000 },
+  country: { regular: 132000, fast: 91000, mega: 67000 }, town: { regular: 45000, fast: 30000, mega: 23000 } };
+const DD_TIMES = /^dd_(pine|gulch|arena|country|town)_(regular|fast|mega)_(keys|touch)$/;
+const DD_TRACKS = ['pine', 'gulch', 'arena', 'country', 'town'], DD_SPEEDS = ['regular', 'fast', 'mega'];
+const ddVehicle = v => isStr(v) && ['bike', 'quad', 'buggy', 'truck', 'ufo', 'car'].includes(v);
 
 // the pilot-name pattern, read from the built rules file so the mock and the real rules can't drift apart
-const NAME_RULE = new RegExp(require('fs').readFileSync('/home/claude/build/firestore.rules', 'utf8').match(/d\.name\.matches\('([^']+)'\)/)[1]);
+const NAME_RULE = new RegExp(require('fs').readFileSync(process.env.RULES || '/home/claude/build/firestore.rules', 'utf8').match(/d\.name\.matches\('([^']+)'\)/)[1]);
 function evalRule(op, path, resource, rdata, c) {
   const segs = path.split('/');
   const uid = c.uid, signed = !!uid, isMod = uid === MODUID;
@@ -168,6 +178,19 @@ function evalRule(op, path, resource, rdata, c) {
       ['regular', 'fast', 'mega'].includes(d.sp) && ['keys', 'touch'].includes(d.ctl) && isStr(d.pl) && d.pl.length <= 12 && isInt(d.t) && iv(d.t) >= MIN[d.sp] &&
       iv(d.t) <= 3600000 && isInt(d.pen) && iv(d.pen) >= 0 && isStr(d.g) && d.g.length < 600000 && isDate(d.d) && isInt(d.v);
   }
+  if (root === 'chd') {   // Dust Devil MX challenges
+    const id = segs[1];
+    if (op === 'get') return signed;
+    if (op === 'list') return isMod;
+    if (op === 'update') return false;
+    if (op === 'delete') return isMod || (signed && linked(resource.by));
+    const d = rdata;
+    if (!(signed && /^[A-Za-z0-9]{16,24}$/.test(id) && isPid(d.by) && linked(d.by))) return false;
+    const pl = c.get(PP(d.by));
+    return hasOnly(d, ['by', 'n', 'trk', 'sp', 'pl', 'ctl', 't', 'g', 'd', 'v']) && d.n === pl.name && DD_TRACKS.includes(d.trk) && DD_SPEEDS.includes(d.sp) &&
+      ['keys', 'touch'].includes(d.ctl) && ddVehicle(d.pl) && isInt(d.t) && iv(d.t) >= DD_MIN[d.trk][d.sp] && iv(d.t) <= 3600000 &&
+      isStr(d.g) && d.g.length < 600000 && isDate(d.d) && isInt(d.v);
+  }
   if (root === 'boards') {
     const b = segs[1];
     if (segs.length === 2) {
@@ -188,6 +211,16 @@ function evalRule(op, path, resource, rdata, c) {
       const d = rdata, pl = c.get(PP(p)), mem = c.get(MP(b, p)), sp = coll.split('_')[2];
       const ok = hasOnly(d, ['n', 'g', 't', 'pen', 'pl', 'd', 'v']) && d.n === pl.name && d.g === pl.gid && mem.g === pl.gid && isInt(d.t) && iv(d.t) >= MIN[sp] && iv(d.t) <= 3600000 &&
         isInt(d.pen) && iv(d.pen) >= 0 && iv(d.pen) <= iv(d.t) && isStr(d.pl) && d.pl.length <= 12 && isDate(d.d) && isInt(d.v);
+      if (op === 'create') return ok;
+      return ok && (iv(d.t) < iv(resource.t) || resource.g !== d.g);
+    }
+    if (DD_TIMES.test(coll) && segs.length === 4) {   // Dust Devil MX times (the second, separate match in the rules)
+      if (read) return boardOk(b) || isMod;
+      if (op === 'delete') return isMod || (signed && linked(p));
+      if (!(boardOk(b) && linked(p))) return false;
+      const d = rdata, pl = c.get(PP(p)), mem = c.get(MP(b, p)), [, trk, sp] = coll.split('_');
+      const ok = hasOnly(d, ['n', 'g', 't', 'pl', 'd', 'v']) && d.n === pl.name && d.g === pl.gid && mem.g === pl.gid && isInt(d.t) && iv(d.t) >= DD_MIN[trk][sp] &&
+        iv(d.t) <= 3600000 && ddVehicle(d.pl) && isDate(d.d) && isInt(d.v);
       if (op === 'create') return ok;
       return ok && (iv(d.t) < iv(resource.t) || resource.g !== d.g);
     }
