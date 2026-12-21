@@ -893,6 +893,20 @@ document.body.dataset.kart = save.kart ? '1' : '0';
 document.querySelectorAll('.kt').forEach(b => b.setAttribute('aria-checked', String((b.dataset.kart === '1') === save.kart)));
 fillRiders();
 { const i = PLANES.findIndex(p => p.id === save.plane); planeIdx = i >= 0 && planeUnlocked(PLANES[i]) ? i : 0; }
+/* Launch Pad (https://dirtmxflight.github.io/) links here with ?map=<id> ("Beat the leader"). A known id opens on
+   that map without changing the saved favorite; anything else is ignored. A challenge link (#ch=) still wins,
+   because it selects its own map after start-up. */
+function startMapIdx() {
+  let id = null;
+  try { id = new URLSearchParams(location.search).get('map'); } catch (_) { id = null; }
+  const linked = typeof id === 'string' ? MAPS.findIndex(m => m.id === id) : -1;
+  return linked >= 0 ? linked : Math.max(0, MAPS.findIndex(m => m.id === save.map));
+}
+// "More games" goes to Launch Pad in the same tab on the web copy; the offline file and the artifact open it in a new tab
+function moreGamesLink() {
+  const a = $('moreGames'); if (!a) return;
+  if (location.protocol !== 'https:' || location.hostname !== 'dirtmxflight.github.io') { a.target = '_blank'; a.rel = 'noopener'; }
+}
 $('ver').textContent = 'Version ' + GAME_VERSION.slice(1);
 $('whatsnew').innerHTML = CHANGELOG.map(([v, t]) => '<li><b>' + v + '</b> ' + t + '</li>').join('');
 $('verBtn').addEventListener('click', e => { const w = $('whatsnew'); w.hidden = !w.hidden; e.currentTarget.textContent = w.hidden ? "What's new" : 'Hide'; });
@@ -902,7 +916,8 @@ setMode('race');
 setSpeed(save.speed);
 applyGfx();
 buildSpace();
-loadMap(Math.max(0, MAPS.findIndex(m => m.id === save.map)));   // the map you flew last
+loadMap(startMapIdx());   // ?map=<id> from a Launch Pad link, otherwise the map you flew last
+moreGamesLink();
 buildMenu();
 buildPlanes();
 setupMenuScene();
