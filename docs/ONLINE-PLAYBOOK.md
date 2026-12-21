@@ -169,6 +169,8 @@ Measured with the autopilot on every track x speed x all 6 vehicles. Each floor 
 4. **Still optional.** Move Sky Spangled to `online_core.js` with a small adapter (plan below).
 5. **Done (v15).** Sky's self-test checks that the same test pilot can post `dd_pine_regular_keys`, and the moderator delete cleans it up.
 
+**Live after v15 (Dec 21, 2026):** Sky's self-test passed 27/27, including the Dust Devil time check. Dust Devil's passed 37/37, including the Sky time check. `config/app` minVer is 15 and `config/ddmx` minVer is 9. Each game's moderator page keeps its own sign-in, so sign in on both.
+
 ### v15 lessons
 
 - **Clean another game's save as hostile input.** The loader caps array sizes before filtering (up to 50 pilots, 200 challenge ids), requires `v >= 2` and string uid/refresh of sane length, re-checks each name against the word lists and its id against the name, and keeps only 32-hex board ids. A test seeds 12 malformed saves (bad JSON, wrong types, 100,000-entry arrays, `__proto__` keys, HTML names) and checks they're all ignored with no errors.
