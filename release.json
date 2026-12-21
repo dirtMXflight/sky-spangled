@@ -21,7 +21,7 @@
   },
   "tests": [
     {"id": "race", "group": "Game", "label": "Every map x speed on autopilot", "cmd": "python3 tests/t_race.py"},
-    {"id": "keys", "group": "Keyboard", "label": "Keyboard play same as previous release", "cmd": "python3 tests/t_keys.py {old} {new}", "needs_baseline": true},
+    {"id": "keys", "group": "Keyboard", "label": "Keyboard play same as previous release", "cmd": "python3 tests/t_keys.py {old} {new}", "needs_baseline": true, "timeout": 3600},
     {"id": "phone", "group": "Layout", "label": "10 phone sizes x chase / cockpit / free", "cmd": "python3 tests/t_phone.py"},
     {"id": "tablet", "group": "Layout", "label": "iPad, Galaxy and Fire tablets", "cmd": "python3 tests/t_tablet.py"},
     {"id": "online", "group": "Online", "label": "Whole online flow against the mock", "cmd": "python3 tests/t_online.py"},
