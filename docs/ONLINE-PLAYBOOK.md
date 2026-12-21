@@ -194,7 +194,12 @@ Sky's `build.py` concatenates g1 to g4, then `online_core.js`, then `sky_online.
 
 **What changed in the core for v16 (1.1):** the hardened cross-game import from v15 (`olReadOther`); imported pilots get local records the way an added pilot does; per-game screen text (`GAME.text`); no global `finite` helper; and the cleanup summary says "in every game". Dust Devil's suites pass against 1.1 unchanged (76 online, 99 red team).
 
-**Dust Devil still ships its own copy (core 1.0)** inside its repo. Its next release should switch its build to read `online_core.js` from arcade-online, then delete its local copy. See `docs/DUST-DEVIL-HANDOFF.md`.
+**Dust Devil MX v10 (Dec 21, 2026) builds from arcade-online too.** Its local `src/online_core.js` is deleted. Its `build.py` reads the core the same way Sky's does (`../../arcade-online/online_core.js`, `--core PATH` or `ARCADE_ONLINE_CORE`) and stamps `online_core.js 1.1 (sha256 9486441aa4d4)` into the HTML. Dust Devil sets no `GAME.text`, so it shows exactly the 1.0 wording. `tests/t_upgrade10.py` in dust-devil-mx proves it:
+- A v9 device upgrades with the same riders, boards and records, and its queued time posts.
+- A v9 challenge link still loads its ghost.
+- Every online screen has identical text, and the screenshots match v9 at 0.00% on desktop and phone.
+
+Its full suite also passed: online 76, red team 99, offline 9, races 16, phones 50, phone name picker 10, tablets 24. Now both games build from the one core.
 
 **Live after v16 (Dec 21, 2026):** Sky's self-test passed 28/28, including the Dust Devil time check. `config/app` minVer is 16 and `config/ddmx` minVer is 9. The live page reports `online_core.js 1.1`.
 
@@ -204,3 +209,5 @@ Sky's `build.py` concatenates g1 to g4, then `online_core.js`, then `sky_online.
 - **Test the upgrade itself.** Serve the old build at `/v15.html` and the new one at `/index.html` on the same address, set up real state in the old one (sibling pilots, a special board, records, a time waiting in the queue, a challenge link), then open the new one. Wait for `OL.status === 'ready'` and an empty queue before checking: the start-up sign-in, pilot check and queue flush all run in the background.
 - **Check for clashing names before the first run.** Concatenated scripts share one global scope, and a duplicate `const` stops the whole file. A small script that lists every top-level name declared in more than one part found it right away.
 - **Tips may be added, never changed.** The screen test allows new tips on buttons, but every old tip must still be there word for word.
+- **Mask what's meant to differ before comparing screenshots** (from Dust Devil v10). Each build has to claim its own name, because names are unique, and a hover tip can land in the picture if the mouse rests on a button after a click. Replace the name's digits and the recovery code in the page, hide tips and move the mouse away. Then the comparison is 0.00%, and any real difference stands out.
+- **After a deploy, check the live page with a cache-busting address** (`?v=10`). The browser can keep serving the previous build's cached page for a few minutes, even after a plain fetch of `index.html` already returns the new one.
