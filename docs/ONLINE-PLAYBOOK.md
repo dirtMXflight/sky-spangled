@@ -237,6 +237,16 @@ One page that lists the games from `games.json` (adding a game is one entry plus
 
 ### Follow-ups for the games' next releases
 
-1. Read `?map=<id>` on load and select that map. Launch Pad's "Beat the leader" links already send it (Sky `canyon`, Dust Devil `pine`); today's builds ignore it.
-2. Add a "More games" link to https://dirtmxflight.github.io/ in each game's menu.
+1. **Done (Sky v17, Dust Devil v11).** `?map=<id>` opens that map or track on load. An unknown id is ignored, and the saved favorite map is not changed. A Dust Devil challenge link (`#ch=`) still wins, because it picks its own track after start-up.
+2. **Done (Sky v17, Dust Devil v11).** A "More games" link in each menu goes to Launch Pad. On the live web copy it opens in the same tab; in the offline file and the artifact it opens a new tab.
 3. Optional: a Launch Pad sign-in the games could import, so leaders show before a first race. That needs an `online_core.js` change and both games' suites passing.
+
+Test for both: `tests/t_launchlink.py sky|dd OFFLINE_FILE WEB_URL` (maps, hostile values, favorite unchanged, link, no network offline, 14 screen sizes).
+
+### Lessons from Sky v17 / Dust Devil v11
+
+- **Bump Launch Pad's `?v=` on `launchpad.js` and `online-config.js` with every change.** GitHub Pages cached the old script for minutes after the v2 push.
+- **Keyboard-equivalence tests must stop the live loop before the page starts.** Add the init script `window.requestAnimationFrame = () => 0` and step `update(1/60)` yourself. If you only set `loopOn = false` after load, the menu's bots run a different number of frames each time, and races drift even v10 against v10. Check a build against itself first.
+- **Give each hand-stepped run its own browser.** After about 800 stepped frames in software GL, the next page load in the same browser can hang on `load`.
+- **Artifact publishing can't read symlinked paths** such as `/home/claude/build`. Copy the offline file to a real path first.
+- **Live checks for these links:** open `/<game>/?map=<id>&cb=<n>` in the built-in browser, read `GAME_VERSION`, the current map, `OL.status` and `#moreGames`, then click More games and confirm Launch Pad's Beat the leader links.
