@@ -19,8 +19,9 @@ const finite = v => typeof v === 'number' && isFinite(v);
 /* ---------- version ----------
    Bump GAME_VERSION and add a CHANGELOG entry with every change.
    SAVE_SCHEMA only goes up when the saved-data layout changes (add a step to migrateSave). */
-const GAME_VERSION = 'v13';
+const GAME_VERSION = 'v14';
 const CHANGELOG = [
+  ['v14', 'Everyone can race now! There is a public Everyone leaderboard for all players, and special boards (like your family board) still work with their own code. Pick your pilot name the first time you play, using the word pickers or Shuffle. That one name goes on every board you join and moves with you to any device. Brothers and sisters can each have their own pilot on a shared device. Hover over any button (or press and hold on a touch screen) for a tip.'],
   ['v13', 'Sky Spangled is online at dirtmxflight.github.io/sky-spangled. Share game and Challenge a friend now send that address from every copy, so friends always land on the version with leaderboards.'],
   ['v12', 'A real phone layout. The race stats, map and buttons now sit in one slim strip at the top, the thumb controls are smaller and see-through, and the camera keeps your plane in the open sky between them instead of behind the gauges. Held upright, the view is wider so you can see the turns coming. Penalty pop-ups, tips, the countdown and the gate arrow all show in open sky, never on top of a button.'],
   ['v11', 'Tablet check-up: tested on iPad, iPad mini, iPad Pro and Android tablet screen sizes in both directions. Touch controls turn on by themselves, and the "turn your phone sideways" tip no longer shows on a tablet held upright.'],

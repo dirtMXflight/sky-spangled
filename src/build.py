@@ -18,4 +18,9 @@ html = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
         '<style>\n' + fonts + css + '\n</style></head><body>\n' + body +
         '\n<script>\n' + three + '\n</script>\n' + ('<script src="online-config.js"></script>\n' if online else '') + '<script>\n' + game + '\n</script>\n</body></html>\n')
 open(out, 'w').write(html)
+# database rules: the same pilot-name pattern as the game (see NAME_PATTERN in g5_online.js)
+lists = {k: re.findall(r"'([A-Za-z]+)'", re.search(r'const ' + k + r' = \[(.*?)\];', game, re.S).group(1)) for k in ('NAME_TITLES', 'NAME_ADJ', 'NAME_NOUN')}
+pattern = ('^((' + '|'.join(lists['NAME_TITLES']) + ') )?(' + '|'.join(lists['NAME_ADJ']) + ') ('
+           + '|'.join(lists['NAME_NOUN']) + ')( ([2-9]|[1-9][0-9]))?$')
+open('firestore.rules', 'w').write(open('firestore.rules.in').read().replace('NAME_PATTERN_HERE', pattern))
 print(out, len(html) // 1024, 'KB')

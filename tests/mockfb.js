@@ -62,124 +62,135 @@ const hasOnly = (o, ks) => Object.keys(o).every(k => ks.includes(k));
 const MIN = { regular: 45000, fast: 32000, mega: 24000 };
 const TIMES = /^t_(canyon|harbor|farm|lake)_(regular|fast|mega)_(keys|touch)$/;
 
+// the pilot-name pattern, read from the built rules file so the mock and the real rules can't drift apart
+const NAME_RULE = new RegExp(require('fs').readFileSync('/home/claude/build/firestore.rules', 'utf8').match(/d\.name\.matches\('([^']+)'\)/)[1]);
 function evalRule(op, path, resource, rdata, c) {
   const segs = path.split('/');
   const uid = c.uid, signed = !!uid, isMod = uid === MODUID;
-  if (segs[0] !== 'boards') return false;
-  const b = segs[1];
-  const BP = 'boards/' + b, PP = p => BP + '/pilots/' + p, LP = (p, u) => PP(p) + '/links/' + u, KP = h => BP + '/keys/' + h, AP = x => BP + '/pairs/' + x;
-  const boardOk = () => signed && c.exists(BP);
+  const PP = p => 'pilots/' + p, LP = (p, u) => PP(p) + '/links/' + u, KP = h => 'keys/' + h, AP = x => 'pairs/' + x, BP = b => 'boards/' + b, MP = (b, p) => BP(b) + '/members/' + p;
+  const boardOk = b => signed && (b === 'everyone' || c.exists(BP(b)));
   const linked = p => signed && c.exists(LP(p, uid)) && c.get(LP(p, uid)).g === c.get(PP(p)).gid;
   const read = op === 'get' || op === 'list';
-  if (segs.length === 2) {
-    if (op === 'get') return (signed && resource != null) || isMod;
-    return isMod;
-  }
-  const coll = segs[2];
-  if (coll === 'pilots' && segs.length === 4) {
-    const p = segs[3];
-    if (read) return boardOk() || isMod;
+  const isHash = s => isStr(s) && /^[0-9a-f]{64}$/.test(s), isPid = s => isStr(s) && /^[a-z0-9-]{3,40}$/.test(s);
+  const changedOnly = (d, o, ks) => Object.keys(Object.assign({}, d, o)).filter(k => JSON.stringify(d[k]) !== JSON.stringify(o[k])).every(k => ks.includes(k));
+  const root = segs[0];
+  if (root === 'config') return op === 'get' ? signed : isMod;
+  if (root === 'pilots' && segs.length === 2) {
+    const p = segs[1];
+    if (op === 'get') return signed;
+    if (op === 'list') return isMod;
     if (op === 'create') {
-      if (!boardOk()) return false;
+      if (!signed) return false;
       const d = rdata, la = c.getAfter(LP(p, uid)), ka = c.getAfter(KP(c.getAfter(LP(p, uid)).k));
-      return hasOnly(d, ['name', 'gid', 'n', 'lu', 'created', 'seen']) && isStr(d.name) && /^[A-Za-z0-9 ]{3,40}$/.test(d.name) &&
+      return hasOnly(d, ['name', 'gid', 'n', 'lu', 'created', 'seen']) && isStr(d.name) && d.name.length <= 40 && NAME_RULE.test(d.name) &&
         d.name.toLowerCase().replace(/ /g, '-') === p && isStr(d.gid) && /^[A-Za-z0-9]{16}$/.test(d.gid) && iv(d.n) === 1 && d.lu === uid &&
         isDate(d.created) && isDate(d.seen) && la.g === d.gid && ka.p === p && ka.g === d.gid;
     }
     if (op === 'update') {
       if (isMod) return true;
-      if (!boardOk()) return false;
+      if (!signed) return false;
       const d = rdata, o = resource;
-      const changed = Object.keys(Object.assign({}, d, o)).filter(k => JSON.stringify(d[k]) !== JSON.stringify(o[k]));
-      if (!hasOnly(Object.fromEntries(changed.map(k => [k, 1])), ['n', 'lu', 'seen']) || !isDate(d.seen)) return false;
+      if (!changedOnly(d, o, ['n', 'lu', 'seen']) || !isDate(d.seen)) return false;
       return OR(
         () => iv(d.n) === iv(o.n) && d.lu === o.lu && linked(p),
         () => iv(d.n) === iv(o.n) + 1 && iv(d.n) <= 4 && !c.exists(LP(p, d.lu)) && c.getAfter(LP(p, d.lu)).g === o.gid,
         () => iv(d.n) === iv(o.n) - 1 && c.exists(LP(p, d.lu)) && !c.existsAfter(LP(p, d.lu)) && linked(p));
     }
-    if (op === 'delete') return isMod || (boardOk() && iv(resource.n) === 1 && linked(p));
+    if (op === 'delete') return isMod || (signed && iv(resource.n) === 1 && linked(p));
   }
-  if (coll === 'pilots' && segs[4] === 'links') {
-    const p = segs[3], u = segs[5];
-    if (op === 'get') return isMod || (boardOk() && (u === uid || linked(p)));
-    if (op === 'list') return isMod || (boardOk() && linked(p));
+  if (root === 'pilots' && segs[2] === 'links') {
+    const p = segs[1], u = segs[3];
+    if (op === 'get') return isMod || (signed && (u === uid || linked(p)));
+    if (op === 'list') return isMod || linked(p);
     if (op === 'update') return false;
     if (op === 'create') {
       if (isMod) return true;
       const d = rdata;
-      if (!(boardOk() && hasOnly(d, ['k', 'c', 'g', 'd', 'dv']) && (d.k === 'pair' || /^[0-9a-f]{64}$/.test(d.k)) && isStr(d.g) && (!('c' in d) || /^[A-HJ-NP-Z2-9]{6}$/.test(d.c)) && isDate(d.d) && ['phone', 'computer'].includes(d.dv))) return false;
+      if (!(signed && hasOnly(d, ['k', 'c', 'g', 'd', 'dv']) && (d.k === 'pair' || isHash(d.k)) && isStr(d.g) && (!('c' in d) || /^[A-HJ-NP-Z2-9]{6}$/.test(d.c)) && isDate(d.d) && ['phone', 'computer'].includes(d.dv))) return false;
       const counterUp = (after, before) => after.lu === u && iv(after.n) === iv(before.n) + 1;
       return OR(
         () => u === uid && !c.exists(PP(p)) && (() => { const pa = c.getAfter(PP(p)), ka = c.getAfter(KP(d.k)); return iv(pa.n) === 1 && d.g === pa.gid && ka.p === p && ka.g === d.g; })(),
         () => u === uid && d.k !== 'pair' && c.exists(PP(p)) && (() => { const pl = c.get(PP(p)), k = c.get(KP(d.k)), pa = c.getAfter(PP(p));
-          return /^[0-9a-f]{64}$/.test(d.k) && d.g === pl.gid && k.p === p && k.g === pl.gid && counterUp(pa, pl); })(),
+          return isHash(d.k) && d.g === pl.gid && k.p === p && k.g === pl.gid && counterUp(pa, pl); })(),
         () => d.k === 'pair' && isStr(d.c) && linked(p) && (() => { const pl = c.get(PP(p)), pr = c.get(AP(d.c)), pa = c.getAfter(PP(p));
           return d.g === pl.gid && pr.u === u && c.now < pr.t.ts + 600000 && counterUp(pa, pl); })());
     }
     if (op === 'delete') {
       if (isMod) return true;
-      return boardOk() && (u === uid || linked(p)) &&
+      return signed && (u === uid || linked(p)) &&
         (!c.existsAfter(PP(p)) || (() => { const a = c.getAfter(PP(p)), bf = c.get(PP(p)); return a.lu === u && iv(a.n) === iv(bf.n) - 1; })());
     }
   }
-  if (coll === 'pilots' && segs[4] === 'priv') {
-    const p = segs[3], docId = segs[5];
-    if (op === 'get') return isMod || (boardOk() && linked(p));
+  if (root === 'pilots' && segs[2] === 'priv') {
+    const p = segs[1], docId = segs[3];
+    if (op === 'get') return isMod || linked(p);
     if (op === 'list') return false;
-    if (op === 'delete') return isMod || (boardOk() && linked(p));
+    if (op === 'delete') return isMod || linked(p);
     if (isMod) return true;
     const d = rdata;
-    return boardOk() && docId === 'key' && hasOnly(d, ['h']) && /^[0-9a-f]{64}$/.test(d.h) && OR(
-      () => !c.exists(PP(p)) && c.getAfter(LP(p, uid)).k === d.h && c.getAfter(KP(d.h)).p === p,
-      () => linked(p) && c.getAfter(KP(d.h)).p === p);
+    if (!signed) return false;
+    return OR(
+      () => docId === 'key' && hasOnly(d, ['h']) && isHash(d.h) && OR(
+        () => !c.exists(PP(p)) && c.getAfter(LP(p, uid)).k === d.h && c.getAfter(KP(d.h)).p === p,
+        () => linked(p) && c.getAfter(KP(d.h)).p === p),
+      () => docId === 'boards' && linked(p) && hasOnly(d, ['b', 'nm']) && Array.isArray(d.b) && d.b.length <= 8 && Array.isArray(d.nm) && d.nm.length <= 8);
   }
-  if (coll === 'keys') {
-    const h = segs[3];
-    if (op === 'get') return boardOk() || isMod;
+  if (root === 'keys') {
+    const h = segs[1];
+    if (op === 'get') return signed;
     if (op === 'list') return isMod;
     if (op === 'update') return false;
-    if (op === 'delete') return isMod || (boardOk() && linked(resource.p));
+    if (op === 'delete') return isMod || (signed && linked(resource.p));
     if (isMod) return true;
     const d = rdata;
-    return boardOk() && /^[0-9a-f]{64}$/.test(h) && hasOnly(d, ['p', 'g']) && /^[a-z0-9-]{3,40}$/.test(d.p) && isStr(d.g) && OR(
+    return signed && isHash(h) && hasOnly(d, ['p', 'g']) && isPid(d.p) && isStr(d.g) && OR(
       () => !c.exists(PP(d.p)) && c.getAfter(LP(d.p, uid)).k === h && c.getAfter(LP(d.p, uid)).g === d.g,
       () => linked(d.p) && c.get(PP(d.p)).gid === d.g);
   }
-  if (coll === 'pairs') {
-    const x = segs[3];
-    if (op === 'get') return boardOk() || isMod;
+  if (root === 'pairs') {
+    const x = segs[1];
+    if (op === 'get') return signed;
     if (op === 'list') return isMod;
-    if (op === 'create') { const d = rdata; return boardOk() && /^[A-HJ-NP-Z2-9]{6}$/.test(x) && hasOnly(d, ['u', 't', 'dv']) && d.u === uid && d.t && d.t.ts === c.now && ['phone', 'computer'].includes(d.dv); }
-    if (op === 'update') {
-      const d = rdata, o = resource;
-      const changed = Object.keys(Object.assign({}, d, o)).filter(k => JSON.stringify(d[k]) !== JSON.stringify(o[k]));
-      return boardOk() && changed.every(k => k === 'p') && /^[a-z0-9-]{3,40}$/.test(d.p) && c.now < o.t.ts + 600000 && linked(d.p);
-    }
+    if (op === 'create') { const d = rdata; return signed && /^[A-HJ-NP-Z2-9]{6}$/.test(x) && hasOnly(d, ['u', 't', 'dv']) && d.u === uid && d.t && d.t.ts === c.now && ['phone', 'computer'].includes(d.dv); }
+    if (op === 'update') { const d = rdata, o = resource; return signed && changedOnly(d, o, ['p']) && isPid(d.p) && c.now < o.t.ts + 600000 && linked(d.p); }
     if (op === 'delete') return isMod || (signed && resource.u === uid);
   }
-  if (coll === 'ch') {
-    const id = segs[3];
-    if (op === 'get') return boardOk() || isMod;
+  if (root === 'ch') {
+    const id = segs[1];
+    if (op === 'get') return signed;
     if (op === 'list') return isMod;
     if (op === 'update') return false;
-    if (op === 'delete') return isMod || (boardOk() && linked(resource.by));
+    if (op === 'delete') return isMod || (signed && linked(resource.by));
     const d = rdata;
-    if (!(boardOk() && /^[A-Za-z0-9]{16,24}$/.test(id) && /^[a-z0-9-]{3,40}$/.test(d.by) && linked(d.by))) return false;
+    if (!(signed && /^[A-Za-z0-9]{16,24}$/.test(id) && isPid(d.by) && linked(d.by))) return false;
     const pl = c.get(PP(d.by));
     return hasOnly(d, ['by', 'n', 'map', 'sp', 'pl', 'ctl', 't', 'pen', 'g', 'd', 'v']) && d.n === pl.name && ['canyon', 'harbor', 'farm', 'lake'].includes(d.map) &&
       ['regular', 'fast', 'mega'].includes(d.sp) && ['keys', 'touch'].includes(d.ctl) && isStr(d.pl) && d.pl.length <= 12 && isInt(d.t) && iv(d.t) >= MIN[d.sp] &&
       iv(d.t) <= 3600000 && isInt(d.pen) && iv(d.pen) >= 0 && isStr(d.g) && d.g.length < 600000 && isDate(d.d) && isInt(d.v);
   }
-  if (TIMES.test(coll) && segs.length === 4) {
-    const p = segs[3];
-    if (read) return boardOk() || isMod;
-    if (op === 'delete') return isMod || (boardOk() && linked(p));
-    if (!(boardOk() && linked(p))) return false;
-    const d = rdata, pl = c.get(PP(p)), sp = coll.split('_')[2];
-    const ok = hasOnly(d, ['n', 'g', 't', 'pen', 'pl', 'd', 'v']) && d.n === pl.name && d.g === pl.gid && isInt(d.t) && iv(d.t) >= MIN[sp] && iv(d.t) <= 3600000 &&
-      isInt(d.pen) && iv(d.pen) >= 0 && iv(d.pen) <= iv(d.t) && isStr(d.pl) && d.pl.length <= 12 && isDate(d.d) && isInt(d.v);
-    if (op === 'create') return ok;
-    return ok && (iv(d.t) < iv(resource.t) || resource.g !== d.g);
+  if (root === 'boards') {
+    const b = segs[1];
+    if (segs.length === 2) {
+      if (op === 'get') return (signed && (b === 'everyone' || resource != null)) || isMod;
+      return isMod;
+    }
+    const coll = segs[2], p = segs[3];
+    if (coll === 'members') {
+      if (read) return boardOk(b) || isMod;
+      if (op === 'delete') return isMod || (signed && linked(p));
+      const d = rdata;
+      return (b === 'everyone' || /^[0-9a-f]{32}$/.test(b)) && boardOk(b) && linked(p) && (() => { const pl = c.get(PP(p)); return hasOnly(d, ['n', 'g', 'd']) && d.n === pl.name && d.g === pl.gid && isDate(d.d); })();
+    }
+    if (TIMES.test(coll) && segs.length === 4) {
+      if (read) return boardOk(b) || isMod;
+      if (op === 'delete') return isMod || (signed && linked(p));
+      if (!(boardOk(b) && linked(p))) return false;
+      const d = rdata, pl = c.get(PP(p)), mem = c.get(MP(b, p)), sp = coll.split('_')[2];
+      const ok = hasOnly(d, ['n', 'g', 't', 'pen', 'pl', 'd', 'v']) && d.n === pl.name && d.g === pl.gid && mem.g === pl.gid && isInt(d.t) && iv(d.t) >= MIN[sp] && iv(d.t) <= 3600000 &&
+        isInt(d.pen) && iv(d.pen) >= 0 && iv(d.pen) <= iv(d.t) && isStr(d.pl) && d.pl.length <= 12 && isDate(d.d) && isInt(d.v);
+      if (op === 'create') return ok;
+      return ok && (iv(d.t) < iv(resource.t) || resource.g !== d.g);
+    }
   }
   return false;
 }
@@ -235,8 +246,8 @@ function route(req, res, body) {
   const uid = uidOf(req), rest = p.slice(PFX.length);
   if (rest === ':commit' && req.method === 'POST') return commit(res, JSON.parse(body).writes || [], uid);
   if (rest.endsWith(':runQuery') && req.method === 'POST') {
-    const parent = rest.slice(1, -':runQuery'.length), q = JSON.parse(body).structuredQuery, coll = q.from[0].collectionId;
-    const base = parent + '/' + coll + '/';
+    const parent = rest.slice(rest.startsWith('/') ? 1 : 0, -':runQuery'.length), q = JSON.parse(body).structuredQuery, coll = q.from[0].collectionId;
+    const base = (parent ? parent + '/' : '') + coll + '/';
     if (!allowed('list', base + 'x', null, null, db, db, uid, Date.now())) return err(res, 403, 'PERMISSION_DENIED', 'Missing or insufficient permissions.');
     let rows = [...db].filter(([k]) => k.startsWith(base) && !k.slice(base.length).includes('/'));
     if (q.orderBy) { const f = q.orderBy[0].field.fieldPath; rows = rows.filter(([, v]) => v.data[f] !== undefined).sort((a, z) => iv(a[1].data[f]) - iv(z[1].data[f])); }
@@ -250,7 +261,7 @@ function route(req, res, body) {
     if (!d) return err(res, 404, 'NOT_FOUND', 'Document not found');
     return send(res, 200, docJson(path, d));
   }
-  if (req.method === 'GET') {   // list a collection
+  if (req.method === 'GET') {   // list a collection (path is "coll" at the root, or "parent/doc/coll")
     if (!allowed('list', path + '/x', null, null, db, db, uid, Date.now())) return err(res, 403, 'PERMISSION_DENIED', 'Missing or insufficient permissions.');
     const base = path + '/', docs = [...db].filter(([k]) => k.startsWith(base) && !k.slice(base.length).includes('/')).map(([k, v]) => docJson(k, v));
     return send(res, 200, docs.length ? { documents: docs } : {});

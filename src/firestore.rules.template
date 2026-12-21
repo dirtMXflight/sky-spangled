@@ -1,18 +1,20 @@
 rules_version = '2';
 
-// Sky Spangled v10 database rules.
+// Sky Spangled v14 database rules.
 // Paste this whole file into Firebase console > Firestore Database > Rules, replace
 // PASTE_MODERATOR_UID_HERE below with your moderator account's User UID, and click Publish.
 //
 // Design:
-// - Everything lives under boards/{boardId}. The boardId is a SHA-256 of the family
-//   code, so a board can only be found by someone who knows the code. Boards can't be listed.
-// - Each device signs in anonymously. A device may change a pilot only if it has a
-//   link document under that pilot whose generation (g) matches the pilot's gid, so links
-//   left over from a deleted pilot never carry over to a new pilot with the same name.
-// - Recovery codes are stored only as SHA-256 document ids under keys/, which can be
-//   fetched one at a time but never listed.
-// - Times must beat the pilot's previous best and be above a minimum for the speed.
+// - pilots/{p} is one player, shared by every board they join. Each device signs in
+//   anonymously and may change a pilot only if it has a link under that pilot whose
+//   generation (g) matches the pilot's gid, so leftovers from a deleted pilot never carry
+//   over to a new pilot with the same name.
+// - boards/everyone is the public board: it exists for everyone without a document.
+//   Special boards live at boards/{SHA-256 of their code}: only someone who knows the code
+//   can find one. Boards can't be listed.
+// - A pilot posts times to a board only after joining it (boards/{b}/members/{p}).
+// - Recovery codes are stored only as SHA-256 document ids under keys/, fetched one at a
+//   time, never listed. Times must beat the pilot's previous best and be above a minimum.
 // - Helpers take documents as arguments so each document is looked up once per write:
 //   Firestore allows at most 10 lookups per write and 20 per batch.
 
@@ -22,17 +24,22 @@ service cloud.firestore {
     // ---------- helpers ----------
     function signedIn() { return request.auth != null; }
     function isMod() { return signedIn() && request.auth.uid == 'PASTE_MODERATOR_UID_HERE'; }
+    function pilotPath(p) { return /databases/$(database)/documents/pilots/$(p); }
+    function linkPath(p, u) { return /databases/$(database)/documents/pilots/$(p)/links/$(u); }
+    function keyPath(h) { return /databases/$(database)/documents/keys/$(h); }
+    function pairPath(c) { return /databases/$(database)/documents/pairs/$(c); }
     function boardPath(b) { return /databases/$(database)/documents/boards/$(b); }
-    function pilotPath(b, p) { return /databases/$(database)/documents/boards/$(b)/pilots/$(p); }
-    function linkPath(b, p, u) { return /databases/$(database)/documents/boards/$(b)/pilots/$(p)/links/$(u); }
-    function keyPath(b, h) { return /databases/$(database)/documents/boards/$(b)/keys/$(h); }
-    function pairPath(b, c) { return /databases/$(database)/documents/boards/$(b)/pairs/$(c); }
-    function boardOk(b) { return signedIn() && exists(boardPath(b)); }
+    function memberPath(b, p) { return /databases/$(database)/documents/boards/$(b)/members/$(p); }
+    // the public board needs no document; a special board must have been created by the moderator
+    function boardOk(b) { return signedIn() && (b == 'everyone' || exists(boardPath(b))); }
     function isDate(s) { return s is string && s.matches('^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$'); }
+    function isHash(s) { return s is string && s.matches('^[0-9a-f]{64}$'); }
+    function isPilotId(s) { return s is string && s.matches('^[a-z0-9-]{3,40}$'); }
+    function isBoardId(s) { return s is string && (s == 'everyone' || s.matches('^[0-9a-f]{32}$')); }
     // this device is linked to the current generation of pilot p (state before this write)
-    function linked(b, p) {
-      return signedIn() && exists(linkPath(b, p, request.auth.uid))
-        && get(linkPath(b, p, request.auth.uid)).data.g == get(pilotPath(b, p)).data.gid;
+    function linked(p) {
+      return signedIn() && exists(linkPath(p, request.auth.uid))
+        && get(linkPath(p, request.auth.uid)).data.g == get(pilotPath(p)).data.gid;
     }
     // minimum believable race time (milliseconds) for each speed: keep in step with MIN_MS in the game
     function minMs(sp) { return {'regular': 45000, 'fast': 32000, 'mega': 24000}[sp]; }
@@ -43,15 +50,15 @@ service cloud.firestore {
     function counterDown(after, before, u) { return after.data.lu == u && after.data.n == before.data.n - 1; }
     function claimPilotOk(d, linkAfter, keyAfter, p, u) {
       return d.keys().hasOnly(['name', 'gid', 'n', 'lu', 'created', 'seen'])
-        && d.name is string && d.name.matches('^[A-Za-z0-9 ]{3,40}$')
+        && d.name is string && d.name.size() <= 40
+        // only names made from the game's word lists (filled in by build.py from g5_online.js)
+        && d.name.matches('^((Captain|Major|Ace|Commander|Sky|Turbo|Super|Mega|Rocket|Admiral|Chief|Wing) )?(Thunder|Lightning|Blazing|Cosmic|Golden|Silver|Stormy|Speedy|Lucky|Mighty|Rapid|Jolly|Brave|Sneaky|Fuzzy|Daring|Zippy|Starry|Sunny|Frosty|Bouncy|Rusty|Shiny|Wild|Atomic|Electric|Giant|Tiny|Crimson|Cobalt|Spicy|Happy|Noble|Swift|Clever|Loud|Turbo|Neon|Comet|Patriot) (Eagle|Falcon|Hawk|Pickle|Taco|Bison|Mustang|Comet|Rocket|Panda|Badger|Otter|Moose|Tornado|Meteor|Biscuit|Waffle|Pretzel|Cactus|Walrus|Narwhal|Yeti|Dragon|Wizard|Pilot|Jet|Glider|Thunderbird|Raccoon|Armadillo|Pancake|Nugget|Sparrow|Condor|Lobster|Penguin|Gator|Coyote|Beaver|Banjo)( ([2-9]|[1-9][0-9]))?$')
         && d.name.lower().replace(' ', '-') == p
         && d.gid is string && d.gid.matches('^[A-Za-z0-9]{16}$')
         && d.n == 1 && d.lu == u
         && isDate(d.created) && isDate(d.seen)
         && linkAfter.data.g == d.gid && keyAfter.data.p == p && keyAfter.data.g == d.gid;
     }
-    function isHash(s) { return s is string && s.matches('^[0-9a-f]{64}$'); }
-    function isPilotId(s) { return s is string && s.matches('^[a-z0-9-]{3,40}$'); }
     function linkFieldsOk(d) {
       return d.keys().hasOnly(['k', 'c', 'g', 'd', 'dv']) && (d.k == 'pair' || isHash(d.k)) && d.g is string
         && (!('c' in d) || (d.c is string && d.c.matches('^[A-HJ-NP-Z2-9]{6}$')))
@@ -61,16 +68,19 @@ service cloud.firestore {
       return pilotAfter.data.n == 1 && d.g == pilotAfter.data.gid && keyAfter.data.p == p && keyAfter.data.g == d.g;
     }
     function recoverLinkOk(d, pilot, key, pilotAfter, p, u) {
-      return d.k.matches('^[0-9a-f]{64}$') && d.g == pilot.data.gid
+      return isHash(d.k) && d.g == pilot.data.gid
         && key.data.p == p && key.data.g == pilot.data.gid && counterUp(pilotAfter, pilot, u);
     }
     function pairLinkOk(d, pilot, pair, pilotAfter, u) {
       return d.g == pilot.data.gid && pair.data.u == u
         && request.time < pair.data.t + duration.value(10, 'm') && counterUp(pilotAfter, pilot, u);
     }
-    function timeOk(d, pilot, sp) {
+    function memberOk(d, pilot) {
+      return d.keys().hasOnly(['n', 'g', 'd']) && d.n == pilot.data.name && d.g == pilot.data.gid && isDate(d.d);
+    }
+    function timeOk(d, pilot, member, sp) {
       return d.keys().hasOnly(['n', 'g', 't', 'pen', 'pl', 'd', 'v'])
-        && d.n == pilot.data.name && d.g == pilot.data.gid
+        && d.n == pilot.data.name && d.g == pilot.data.gid && member.data.g == pilot.data.gid
         && d.t is int && d.t >= minMs(sp) && d.t <= 3600000
         && d.pen is int && d.pen >= 0 && d.pen <= d.t
         && d.pl is string && d.pl.size() <= 12
@@ -89,143 +99,162 @@ service cloud.firestore {
         && isDate(d.d) && d.v is int;
     }
 
+    // ---------- app settings (minimum version) ----------
+    match /config/{doc} {
+      allow get: if signedIn();
+      allow list, create, update, delete: if isMod();
+    }
+
+    // ---------- pilots ----------
+    match /pilots/{p} {
+      allow get: if signedIn();
+      allow list: if isMod();
+
+      // claim a new name: the same batch must create this device's link and the recovery key
+      allow create: if signedIn()
+        && claimPilotOk(request.resource.data,
+             getAfter(linkPath(p, request.auth.uid)),
+             getAfter(keyPath(getAfter(linkPath(p, request.auth.uid)).data.k)), p, request.auth.uid);
+
+      // linked devices update "last seen"; the device count (n) changes only together with
+      // the link document named in lu being created (n + 1, at most 4) or deleted (n - 1)
+      allow update: if isMod() || (signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'lu', 'seen'])
+        && isDate(request.resource.data.seen)
+        && (
+          (request.resource.data.n == resource.data.n && request.resource.data.lu == resource.data.lu && linked(p))
+          || (request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 4
+              && !exists(linkPath(p, request.resource.data.lu))
+              && getAfter(linkPath(p, request.resource.data.lu)).data.g == resource.data.gid)
+          || (request.resource.data.n == resource.data.n - 1
+              && exists(linkPath(p, request.resource.data.lu))
+              && !existsAfter(linkPath(p, request.resource.data.lu))
+              && linked(p))
+        ));
+
+      // only the last linked device can delete the pilot (others are removed one by one first)
+      allow delete: if isMod() || (signedIn() && resource.data.n == 1 && linked(p));
+
+      // ---------- device links (readable only by the pilot's own devices) ----------
+      match /links/{u} {
+        allow get: if isMod() || (signedIn() && (u == request.auth.uid || linked(p)));
+        allow list: if isMod() || linked(p);
+        allow create: if isMod() || (signedIn() && linkFieldsOk(request.resource.data) && (
+            // 1. claiming a new pilot (pilot created in the same batch)
+            (u == request.auth.uid && !exists(pilotPath(p))
+              && claimLinkOk(request.resource.data, getAfter(pilotPath(p)), getAfter(keyPath(request.resource.data.k)), p))
+            // 2. recovery code: the key must belong to this generation of the pilot
+            || (u == request.auth.uid && request.resource.data.k != 'pair' && exists(pilotPath(p))
+              && recoverLinkOk(request.resource.data, get(pilotPath(p)), get(keyPath(request.resource.data.k)), getAfter(pilotPath(p)), p, u))
+            // 3. pairing: an already-linked device approves the code the new device is showing
+            || (request.resource.data.k == 'pair' && request.resource.data.c is string && linked(p)
+              && pairLinkOk(request.resource.data, get(pilotPath(p)), get(pairPath(request.resource.data.c)), getAfter(pilotPath(p)), u))
+          ));
+        allow update: if false;
+        // a device removes itself, or a linked device removes another one; either the pilot is
+        // deleted in the same batch or its device count goes down by one for this link
+        allow delete: if isMod() || (signedIn()
+          && (u == request.auth.uid || linked(p))
+          && (!existsAfter(pilotPath(p)) || counterDown(getAfter(pilotPath(p)), get(pilotPath(p)), u)));
+      }
+
+      // ---------- private records (only the pilot's devices can see them) ----------
+      // key: which recovery key is current; boards: the special boards joined, for the pilot's other devices
+      match /priv/{doc} {
+        allow get: if isMod() || linked(p);
+        allow create, update: if isMod() || (signedIn() && (
+            (doc == 'key' && request.resource.data.keys().hasOnly(['h']) && isHash(request.resource.data.h)
+              && (
+                // set while claiming the name
+                (!exists(pilotPath(p))
+                  && getAfter(linkPath(p, request.auth.uid)).data.k == request.resource.data.h
+                  && getAfter(keyPath(request.resource.data.h)).data.p == p)
+                // a linked device made a new code (the new key must exist after this batch)
+                || (linked(p) && getAfter(keyPath(request.resource.data.h)).data.p == p)
+              ))
+            || (doc == 'boards' && linked(p)
+              && request.resource.data.keys().hasOnly(['b', 'nm'])
+              && request.resource.data.b is list && request.resource.data.b.size() <= 8
+              && request.resource.data.nm is list && request.resource.data.nm.size() <= 8)
+          ));
+        allow delete: if isMod() || linked(p);
+      }
+    }
+
+    // ---------- recovery keys: fetch one by its hash, never list ----------
+    match /keys/{h} {
+      allow get: if signedIn();
+      allow list: if isMod();
+      allow create: if isMod() || (signedIn()
+        && isHash(h)
+        && request.resource.data.keys().hasOnly(['p', 'g'])
+        && isPilotId(request.resource.data.p) && request.resource.data.g is string
+        && (
+          // claim: the pilot is created in this batch, with this device's link naming this key
+          (!exists(pilotPath(request.resource.data.p))
+            && getAfter(linkPath(request.resource.data.p, request.auth.uid)).data.k == h
+            && getAfter(linkPath(request.resource.data.p, request.auth.uid)).data.g == request.resource.data.g)
+          // new code from a device linked to that pilot
+          || (linked(request.resource.data.p)
+            && get(pilotPath(request.resource.data.p)).data.gid == request.resource.data.g)
+        ));
+      allow update: if false;
+      allow delete: if isMod() || (signedIn() && linked(resource.data.p));
+    }
+
+    // ---------- pairing codes (expire after 10 minutes) ----------
+    match /pairs/{c} {
+      allow get: if signedIn();
+      allow list: if isMod();
+      allow create: if signedIn()
+        && c.matches('^[A-HJ-NP-Z2-9]{6}$')
+        && request.resource.data.keys().hasOnly(['u', 't', 'dv'])
+        && request.resource.data.u == request.auth.uid
+        && request.resource.data.t == request.time
+        && request.resource.data.dv in ['phone', 'computer'];
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
+        && isPilotId(request.resource.data.p)
+        && request.time < resource.data.t + duration.value(10, 'm')
+        && linked(request.resource.data.p);
+      allow delete: if isMod() || (signedIn() && resource.data.u == request.auth.uid);
+    }
+
+    // ---------- challenges with ghost replays (random ids: only someone with the link finds one) ----------
+    match /ch/{id} {
+      allow get: if signedIn();
+      allow list: if isMod();
+      allow create: if signedIn()
+        && id.matches('^[A-Za-z0-9]{16,24}$')
+        && isPilotId(request.resource.data.by)
+        && linked(request.resource.data.by)
+        && challengeOk(request.resource.data, get(pilotPath(request.resource.data.by)));
+      allow update: if false;
+      allow delete: if isMod() || (signedIn() && linked(resource.data.by));
+    }
+
     // ---------- boards ----------
     match /boards/{b} {
-      allow get: if (signedIn() && resource != null) || isMod();
+      allow get: if (signedIn() && (b == 'everyone' || resource != null)) || isMod();
       allow list, create, update, delete: if isMod();
 
-      // ---------- pilots ----------
-      match /pilots/{p} {
+      // pilots on this board
+      match /members/{p} {
         allow get, list: if boardOk(b) || isMod();
-
-        // claim a new name: the same batch must create this device's link and the recovery key
-        allow create: if boardOk(b)
-          && claimPilotOk(request.resource.data,
-               getAfter(linkPath(b, p, request.auth.uid)),
-               getAfter(keyPath(b, getAfter(linkPath(b, p, request.auth.uid)).data.k)), p, request.auth.uid);
-
-        // linked devices update "last seen"; the device count (n) changes only together with
-        // the link document named in lu being created (n + 1, at most 4) or deleted (n - 1)
-        allow update: if isMod() || (boardOk(b)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['n', 'lu', 'seen'])
-          && isDate(request.resource.data.seen)
-          && (
-            (request.resource.data.n == resource.data.n && request.resource.data.lu == resource.data.lu && linked(b, p))
-            || (request.resource.data.n == resource.data.n + 1 && request.resource.data.n <= 4
-                && !exists(linkPath(b, p, request.resource.data.lu))
-                && getAfter(linkPath(b, p, request.resource.data.lu)).data.g == resource.data.gid)
-            || (request.resource.data.n == resource.data.n - 1
-                && exists(linkPath(b, p, request.resource.data.lu))
-                && !existsAfter(linkPath(b, p, request.resource.data.lu))
-                && linked(b, p))
-          ));
-
-        // only the last linked device can delete the pilot (others are removed one by one first)
-        allow delete: if isMod() || (boardOk(b) && resource.data.n == 1 && linked(b, p));
-
-        // ---------- device links (readable only by the pilot's own devices) ----------
-        match /links/{u} {
-          allow get: if isMod() || (boardOk(b) && (u == request.auth.uid || linked(b, p)));
-          allow list: if isMod() || (boardOk(b) && linked(b, p));
-          allow create: if isMod() || (boardOk(b) && linkFieldsOk(request.resource.data) && (
-              // 1. claiming a new pilot (pilot created in the same batch)
-              (u == request.auth.uid && !exists(pilotPath(b, p))
-                && claimLinkOk(request.resource.data, getAfter(pilotPath(b, p)), getAfter(keyPath(b, request.resource.data.k)), p))
-              // 2. recovery code: the key must belong to this generation of the pilot
-              || (u == request.auth.uid && request.resource.data.k != 'pair' && exists(pilotPath(b, p))
-                && recoverLinkOk(request.resource.data, get(pilotPath(b, p)), get(keyPath(b, request.resource.data.k)), getAfter(pilotPath(b, p)), p, u))
-              // 3. pairing: an already-linked device approves the code the new device is showing
-              || (request.resource.data.k == 'pair' && request.resource.data.c is string && linked(b, p)
-                && pairLinkOk(request.resource.data, get(pilotPath(b, p)), get(pairPath(b, request.resource.data.c)), getAfter(pilotPath(b, p)), u))
-            ));
-          allow update: if false;
-          // a device removes itself, or a linked device removes another one; either the pilot is
-          // deleted in the same batch or its device count goes down by one for this link
-          allow delete: if isMod() || (boardOk(b)
-            && (u == request.auth.uid || linked(b, p))
-            && (!existsAfter(pilotPath(b, p)) || counterDown(getAfter(pilotPath(b, p)), get(pilotPath(b, p)), u)));
-        }
-
-        // ---------- which recovery key is current (only the pilot's devices can see it) ----------
-        match /priv/{doc} {
-          allow get: if isMod() || (boardOk(b) && linked(b, p));
-          allow create, update: if isMod() || (boardOk(b) && doc == 'key'
-            && request.resource.data.keys().hasOnly(['h'])
-            && isHash(request.resource.data.h)
-            && (
-              // set while claiming the name
-              (!exists(pilotPath(b, p))
-                && getAfter(linkPath(b, p, request.auth.uid)).data.k == request.resource.data.h
-                && getAfter(keyPath(b, request.resource.data.h)).data.p == p)
-              // a linked device made a new code (the new key must exist after this batch)
-              || (linked(b, p) && getAfter(keyPath(b, request.resource.data.h)).data.p == p)
-            ));
-          allow delete: if isMod() || (boardOk(b) && linked(b, p));
-        }
+        allow create, update: if isBoardId(b) && boardOk(b) && linked(p) && memberOk(request.resource.data, get(pilotPath(p)));
+        allow delete: if isMod() || (signedIn() && linked(p));
       }
 
-      // ---------- recovery keys: fetch one by its hash, never list ----------
-      match /keys/{h} {
-        allow get: if boardOk(b) || isMod();
-        allow list: if isMod();
-        allow create: if isMod() || (boardOk(b)
-          && h.matches('^[0-9a-f]{64}$')
-          && request.resource.data.keys().hasOnly(['p', 'g'])
-          && isPilotId(request.resource.data.p) && request.resource.data.g is string
-          && (
-            // claim: the pilot is created in this batch, with this device's link naming this key
-            (!exists(pilotPath(b, request.resource.data.p))
-              && getAfter(linkPath(b, request.resource.data.p, request.auth.uid)).data.k == h
-              && getAfter(linkPath(b, request.resource.data.p, request.auth.uid)).data.g == request.resource.data.g)
-            // new code from a device linked to that pilot
-            || (linked(b, request.resource.data.p)
-              && get(pilotPath(b, request.resource.data.p)).data.gid == request.resource.data.g)
-          ));
-        allow update: if false;
-        allow delete: if isMod() || (boardOk(b) && linked(b, resource.data.p));
-      }
-
-      // ---------- pairing codes (expire after 10 minutes) ----------
-      match /pairs/{c} {
-        allow get: if boardOk(b) || isMod();
-        allow list: if isMod();
-        allow create: if boardOk(b)
-          && c.matches('^[A-HJ-NP-Z2-9]{6}$')
-          && request.resource.data.keys().hasOnly(['u', 't', 'dv'])
-          && request.resource.data.u == request.auth.uid
-          && request.resource.data.t == request.time
-          && request.resource.data.dv in ['phone', 'computer'];
-        allow update: if boardOk(b)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['p'])
-          && isPilotId(request.resource.data.p)
-          && request.time < resource.data.t + duration.value(10, 'm')
-          && linked(b, request.resource.data.p);
-        allow delete: if isMod() || (signedIn() && resource.data.u == request.auth.uid);
-      }
-
-      // ---------- challenges with ghost replays ----------
-      match /ch/{id} {
-        allow get: if boardOk(b) || isMod();
-        allow list: if isMod();
-        allow create: if boardOk(b)
-          && id.matches('^[A-Za-z0-9]{16,24}$')
-          && isPilotId(request.resource.data.by)
-          && linked(b, request.resource.data.by)
-          && challengeOk(request.resource.data, get(pilotPath(b, request.resource.data.by)));
-        allow update: if false;
-        allow delete: if isMod() || (boardOk(b) && linked(b, resource.data.by));
-      }
-
-      // ---------- best times: one document per pilot in each t_<map>_<speed>_<keys|touch> collection ----------
+      // best times: one document per pilot in each t_<map>_<speed>_<keys|touch> collection
       match /{coll}/{p} {
         allow get, list: if isTimes(coll) && (boardOk(b) || isMod());
-        allow create: if isTimes(coll) && boardOk(b) && linked(b, p)
-          && timeOk(request.resource.data, get(pilotPath(b, p)), coll.split('_')[2]);
+        allow create: if isTimes(coll) && boardOk(b) && linked(p)
+          && timeOk(request.resource.data, get(pilotPath(p)), get(memberPath(b, p)), coll.split('_')[2]);
         // an update must beat the old time, unless the old one belonged to an earlier pilot with the same name
-        allow update: if isTimes(coll) && boardOk(b) && linked(b, p)
-          && timeOk(request.resource.data, get(pilotPath(b, p)), coll.split('_')[2])
+        allow update: if isTimes(coll) && boardOk(b) && linked(p)
+          && timeOk(request.resource.data, get(pilotPath(p)), get(memberPath(b, p)), coll.split('_')[2])
           && (request.resource.data.t < resource.data.t || resource.data.g != request.resource.data.g);
-        allow delete: if isTimes(coll) && (isMod() || (boardOk(b) && linked(b, p)));
+        allow delete: if isTimes(coll) && (isMod() || (signedIn() && linked(p)));
       }
     }
   }
