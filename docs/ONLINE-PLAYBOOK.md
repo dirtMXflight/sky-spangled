@@ -327,3 +327,11 @@ Mission 3, Save the Bike Shop, shipped as a game-only release: no change to the 
 - **Check the artifact before replacing it.** Compare the SHA-256 from its file list with the last release file. A match means nobody changed it in between.
 
 **Live after Bot Nap v2 (Dec 22, 2026):** self-test passed 35/35. `config/botnap` minVer is 2.
+
+## 15. Bot Nap v3 with Sky v20, Dust Devil v14, Launch Pad v4 and core 1.3 (Dec 22, 2026)
+
+- **"Repetitive" means the goal, not the scenery.** Missions 1 to 3 all ran key, locked door, machine, exit. Mission 4 changed what you do (wake pups in any order, guard an engine), how you move (poles between floors) and what you hold (a hose). Check a new mission against that list before drawing its map.
+- **Floors don't need real height.** Each floor is its own area on the same flat map, and a pole swaps your spot halfway down. Walls, sight lines and bot paths kept working. Draw only the floor the player is on, or the draw calls add up.
+- **A stand-in player that gets stuck is a clue.** One stood still for 400 seconds because the view stayed tilted after a close-up bot, which a real thumb would hit too. The fix went in the game (the hose levels itself), not in the test.
+- **A link that has to be found belongs next to the main button.** More games moved from small print to beside Start, and under Play now in the shared layer. The core copies the game's own link, so no adapter changed.
+- **A "top 3" for one map looks broken when people play the others.** Launch Pad can now list one leader per map (`leaders.boards` in `games.json`). It costs one small read per board list, 24 for four missions.
