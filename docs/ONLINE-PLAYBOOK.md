@@ -337,3 +337,15 @@ Mission 3, Save the Bike Shop, shipped as a game-only release: no change to the 
 - **A "top 3" for one map looks broken when people play the others.** Launch Pad can now list one leader per map (`leaders.boards` in `games.json`). It costs one small read per board list, 24 for four missions.
 
 **Live after Bot Nap v3 / Sky v20 / Dust Devil v14 / Launch Pad v4 (Dec 22, 2026):** self-tests passed 35/35, 30/30 and 39/39. minVer is 3 (`config/botnap`), 20 (`config/app`) and 14 (`config/ddmx`).
+
+## 16. Bot Nap v4, running, faster lasers and fun modes (Dec 22, 2026)
+
+A game-only release: no change to the database rules, the shared layer or Launch Pad.
+
+- **A faster gadget is an easier game.** Firing 1.5 times faster made Special Forces close to a sure win for the stand-in player. One extra hit per bot brought it back near v3. Rerun the win counts after any change to speed or fire rate, and change the setting that got too easy, not all of them.
+- **Give the stand-in player the new move.** Set `window.RUNNER = true` and it runs whenever nobody is around. That shows whether the new move breaks the difficulty.
+- **Check new speed against the minimum time.** Times under 15 seconds are refused online. The fastest stand-in run was 26 seconds, so the rule stayed as it was.
+- **Pick keys that don't fight the computer.** Five taps of Shift opens Sticky Keys on Windows, so X runs too.
+- **Modes that change the challenge stay off the boards.** Fun rounds skip both the saved best and the online post, and the results say so.
+- **Look at a picture, not only the test.** The paint count was right while every splat was black: three.js sizes an instanced mesh's color list by its count when the first color is set, so set a color before setting the count to 0.
+- **The claude.ai copy can't read motion.** Tilt to aim works on the website only, and the setting says so when no readings arrive.
