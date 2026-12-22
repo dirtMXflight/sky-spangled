@@ -9,27 +9,26 @@ share localStorage exactly as they do under dirtmxflight.github.io. Checks:
   4. a different device sign-in imports nothing;
   5. malformed or hostile Dust Devil JSON is ignored with no errors;
   6. every delete path stays within the rules' lookup limits (op <= 10, batch <= 20)."""
-import asyncio, json, urllib.request
+import asyncio, json, sys, urllib.request
 from playwright.async_api import async_playwright
-from t_online import device
-from t_online14 import race, board_rows
+from common import device, race, board_rows, browser, SITE, DD_SITE, MOCK
 
-SKY = 'http://127.0.0.1:9160/index.html'
-DD = 'http://127.0.0.1:9160/dd/index.html'
+SKY = SITE
+DD = DD_SITE
 DD_KEY = 'dustdevilmx.online.v1'
 fails = []
 def check(name, cond, extra=''):
     print(('PASS ' if cond else 'FAIL ') + name, '' if cond else str(extra)[:600])
     if not cond: fails.append(name)
-def dump(): return json.load(urllib.request.urlopen('http://127.0.0.1:9150/__dump'))
-def stats(): return json.load(urllib.request.urlopen('http://127.0.0.1:9150/__stats'))
+def dump(): return json.load(urllib.request.urlopen(MOCK + '/__dump'))
+def stats(): return json.load(urllib.request.urlopen(MOCK + '/__stats'))
 def bad(logs): return [l for l in logs if 'PAGEERROR' in l or 'BLOCKED' in l]
 async def dd_raw(page): return await page.evaluate(f"() => localStorage.getItem('{DD_KEY}')")
 
 async def main():
     async with async_playwright() as p:
-        br = await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=['--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
-        urllib.request.urlopen('http://127.0.0.1:9150/__reset')
+        br = await browser(p)
+        urllib.request.urlopen(MOCK + '/__reset')
 
         # ---------- 1. a Dust Devil rider, claimed through Dust Devil itself on this device ----------
         ctx, page, logs = await device(br, url=DD)
@@ -134,7 +133,9 @@ async def main():
         check('only the one well-formed pilot is imported', ok_p, r['ps'])
         if ok_p:
             q = r['ps'][0]
-            check('its bad fields are cleaned (code, h, lost, boards)', q['code'] is None and q['h'] is None and q['lost'] is False
+            # lost must come back a real boolean, not the save's 'yes'. It may already be true: the start-up pilot
+            # check marks this made-up pilot lost once the server says it doesn't exist (sooner on a fast machine)
+            check('its bad fields are cleaned (code, h, lost, boards)', q['code'] is None and q['h'] is None and isinstance(q['lost'], bool)
                   and len(q['boards']) <= 8 and all(len(b['id']) == 32 for b in q['boards']) and all(len(b['name']) <= 40 for b in q['boards']), q)
         check('only well-formed challenge ids are kept', r['ch'] == ['GOODchallengeId12345'], r['ch'])
         check('no HTML reached the page', '<img' not in await page.evaluate("() => document.body.innerHTML.replace(/data-tip=\"[^\"]*\"/g, '')"))
@@ -183,4 +184,6 @@ async def main():
         print('   lookups: op', s['lookupsMaxOp'], 'batch', s['lookupsMaxBatch'])
         print('\nFAILS:', fails)
         await br.close()
-asyncio.run(main())
+if __name__ == '__main__':
+    asyncio.run(main())
+    sys.exit(1 if fails else 0)

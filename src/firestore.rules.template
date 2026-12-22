@@ -56,7 +56,7 @@ service cloud.firestore {
       return d.keys().hasOnly(['name', 'gid', 'n', 'lu', 'created', 'seen'])
         && d.name is string && d.name.size() <= 40
         // only names made from the game's word lists (filled in by build.py from g5_online.js)
-        && d.name.matches('^((Captain|Major|Ace|Commander|Sky|Turbo|Super|Mega|Rocket|Admiral|Chief|Wing) )?(Thunder|Lightning|Blazing|Cosmic|Golden|Silver|Stormy|Speedy|Lucky|Mighty|Rapid|Jolly|Brave|Sneaky|Fuzzy|Daring|Zippy|Starry|Sunny|Frosty|Bouncy|Rusty|Shiny|Wild|Atomic|Electric|Giant|Tiny|Crimson|Cobalt|Spicy|Happy|Noble|Swift|Clever|Loud|Turbo|Neon|Comet|Patriot) (Eagle|Falcon|Hawk|Pickle|Taco|Bison|Mustang|Comet|Rocket|Panda|Badger|Otter|Moose|Tornado|Meteor|Biscuit|Waffle|Pretzel|Cactus|Walrus|Narwhal|Yeti|Dragon|Wizard|Pilot|Jet|Glider|Thunderbird|Raccoon|Armadillo|Pancake|Nugget|Sparrow|Condor|Lobster|Penguin|Gator|Coyote|Beaver|Banjo)( ([2-9]|[1-9][0-9]))?$')
+        && d.name.matches('NAME_PATTERN_HERE')
         && d.name.lower().replace(' ', '-') == p
         && d.gid is string && d.gid.matches('^[A-Za-z0-9]{16}$')
         && d.n == 1 && d.lu == u
@@ -133,6 +133,17 @@ service cloud.firestore {
         && ddVehicle(d.pl)
         && d.t is int && d.t >= ddMinMs(d.trk, d.sp) && d.t <= 3600000
         && d.g is string && d.g.size() < 600000
+        && isDate(d.d) && d.v is int;
+    }
+
+    // ---------- Operation Bot Nap helpers (added in its v1) ----------
+    // Twelve mission slots, so a new level needs no rules change. m1 = Toy Store, m2 = Ice Cream Shop.
+    function isBnTimes(coll) { return coll.matches('^bn_m([1-9]|1[0-2])_(spy|soldier|special)_(keys|touch)$'); }
+    // one minimum for every mission: keep in step with BN_MIN_MS in bn_online.js
+    function bnTimeOk(d, pilot, member) {
+      return d.keys().hasOnly(['n', 'g', 't', 'd', 'v'])
+        && d.n == pilot.data.name && d.g == pilot.data.gid && member.data.g == pilot.data.gid
+        && d.t is int && d.t >= 15000 && d.t <= 3600000
         && isDate(d.d) && d.v is int;
     }
 
@@ -318,6 +329,19 @@ service cloud.firestore {
           && ddTimeOk(request.resource.data, get(pilotPath(ddP)), get(memberPath(b, ddP)), ddColl.split('_')[1], ddColl.split('_')[2])
           && (request.resource.data.t < resource.data.t || resource.data.g != request.resource.data.g);
         allow delete: if isDdTimes(ddColl) && (isMod() || (signedIn() && linked(ddP)));
+      }
+
+      // Operation Bot Nap best times: one document per pilot in each bn_<mission>_<difficulty>_<keys|touch> collection.
+      // A separate match, like Dust Devil's, so the blocks above stay exactly as they were.
+      match /{bnColl}/{bnP} {
+        allow get, list: if isBnTimes(bnColl) && (boardOk(b) || isMod());
+        allow create: if isBnTimes(bnColl) && boardOk(b) && linked(bnP)
+          && bnTimeOk(request.resource.data, get(pilotPath(bnP)), get(memberPath(b, bnP)));
+        // an update must beat the old time, unless the old one belonged to an earlier pilot with the same name
+        allow update: if isBnTimes(bnColl) && boardOk(b) && linked(bnP)
+          && bnTimeOk(request.resource.data, get(pilotPath(bnP)), get(memberPath(b, bnP)))
+          && (request.resource.data.t < resource.data.t || resource.data.g != request.resource.data.g);
+        allow delete: if isBnTimes(bnColl) && (isMod() || (signedIn() && linked(bnP)));
       }
     }
   }
