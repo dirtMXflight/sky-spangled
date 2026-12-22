@@ -19,8 +19,9 @@ const finite = v => typeof v === 'number' && isFinite(v);
 /* ---------- version ----------
    Bump GAME_VERSION and add a CHANGELOG entry with every change.
    SAVE_SCHEMA only goes up when the saved-data layout changes (add a step to migrateSave). */
-const GAME_VERSION = 'v18';
+const GAME_VERSION = 'v19';
 const CHANGELOG = [
+  ['v19', 'New: your name works in Operation Bot Nap too, our new spy laser-tag game. Find it on More games.'],
   ['v18', 'New: a big Play now button at the top of My pilot, so you can jump straight into a race right after you pick your name.'],
   ['v17', 'New: a More games link at the bottom of the menu opens Launch Pad, where all our games live. And Beat the leader on Launch Pad now opens Sky Spangled right on that map.'],
   ['v16', 'Behind the scenes: Sky Spangled and Dust Devil MX now share the same online engine for pilot names, boards and leaderboards, so improvements to one game\'s online features reach both. Everything works the same as before, and your pilot, records and boards carry right over.'],

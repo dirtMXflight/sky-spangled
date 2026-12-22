@@ -136,6 +136,17 @@ service cloud.firestore {
         && isDate(d.d) && d.v is int;
     }
 
+    // ---------- Operation Bot Nap helpers (added in its v1) ----------
+    // Twelve mission slots, so a new level needs no rules change. m1 = Toy Store, m2 = Ice Cream Shop.
+    function isBnTimes(coll) { return coll.matches('^bn_m([1-9]|1[0-2])_(spy|soldier|special)_(keys|touch)$'); }
+    // one minimum for every mission: keep in step with BN_MIN_MS in bn_online.js
+    function bnTimeOk(d, pilot, member) {
+      return d.keys().hasOnly(['n', 'g', 't', 'd', 'v'])
+        && d.n == pilot.data.name && d.g == pilot.data.gid && member.data.g == pilot.data.gid
+        && d.t is int && d.t >= 15000 && d.t <= 3600000
+        && isDate(d.d) && d.v is int;
+    }
+
     // ---------- app settings (minimum version) ----------
     match /config/{doc} {
       allow get: if signedIn();
@@ -318,6 +329,19 @@ service cloud.firestore {
           && ddTimeOk(request.resource.data, get(pilotPath(ddP)), get(memberPath(b, ddP)), ddColl.split('_')[1], ddColl.split('_')[2])
           && (request.resource.data.t < resource.data.t || resource.data.g != request.resource.data.g);
         allow delete: if isDdTimes(ddColl) && (isMod() || (signedIn() && linked(ddP)));
+      }
+
+      // Operation Bot Nap best times: one document per pilot in each bn_<mission>_<difficulty>_<keys|touch> collection.
+      // A separate match, like Dust Devil's, so the blocks above stay exactly as they were.
+      match /{bnColl}/{bnP} {
+        allow get, list: if isBnTimes(bnColl) && (boardOk(b) || isMod());
+        allow create: if isBnTimes(bnColl) && boardOk(b) && linked(bnP)
+          && bnTimeOk(request.resource.data, get(pilotPath(bnP)), get(memberPath(b, bnP)));
+        // an update must beat the old time, unless the old one belonged to an earlier pilot with the same name
+        allow update: if isBnTimes(bnColl) && boardOk(b) && linked(bnP)
+          && bnTimeOk(request.resource.data, get(pilotPath(bnP)), get(memberPath(b, bnP)))
+          && (request.resource.data.t < resource.data.t || resource.data.g != request.resource.data.g);
+        allow delete: if isBnTimes(bnColl) && (isMod() || (signedIn() && linked(bnP)));
       }
     }
   }
