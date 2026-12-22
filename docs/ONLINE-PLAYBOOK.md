@@ -316,3 +316,14 @@ Repo: https://github.com/dirtMXflight/operation-bot-nap · Live: https://dirtmxf
 - **The moderator sign-in lasts only for that open page.** The owner signs in once per game, in separate tabs, and the tabs must stay open until minVer is set.
 
 **Live after Bot Nap v1 / Sky v19 / Dust Devil v13 (Dec 22, 2026):** self-tests passed 34/34, 29/29 and 38/38. minVer is 1 (`config/botnap`), 19 (`config/app`) and 13 (`config/ddmx`).
+
+## 14. Bot Nap v2, the first added mission (Dec 22, 2026)
+
+Mission 3, Save the Bike Shop, shipped as a game-only release: no change to the database rules, the shared layer or Launch Pad.
+
+- **A new mission really is one repo.** Its leaderboard (`bn_m3_...`) worked as soon as the page was live, because the rules already allow missions 1 to 12.
+- **Split the release check to finish in about 4 minutes.** Copy the repos into separate folders, give each its own network (`unshare -n`), and run different `--only` ids in each. Rerun any timing check that fails by itself before believing it: "the store is built in under half a second" failed at 739 ms beside three other jobs and passed at 147 ms alone.
+- **Watch where the simulated player loses, not only how often.** Early losses at 10 to 15 seconds meant too many bots could see the front door. Moving one patrol and adding a shelf fixed Spy without making the bots weaker.
+- **Check the artifact before replacing it.** Compare the SHA-256 from its file list with the last release file. A match means nobody changed it in between.
+
+**Live after Bot Nap v2 (Dec 22, 2026):** self-test passed 35/35. `config/botnap` minVer is 2.
