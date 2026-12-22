@@ -349,3 +349,5 @@ A game-only release: no change to the database rules, the shared layer or Launch
 - **Modes that change the challenge stay off the boards.** Fun rounds skip both the saved best and the online post, and the results say so.
 - **Look at a picture, not only the test.** The paint count was right while every splat was black: three.js sizes an instanced mesh's color list by its count when the first color is set, so set a color before setting the count to 0.
 - **The claude.ai copy can't read motion.** Tilt to aim works on the website only, and the setting says so when no readings arrive.
+
+**Live after Bot Nap v4 (Dec 22, 2026):** self-test passed, all 34 checks (earlier counts of 35 included the summary line). `config/botnap` minVer is 4.
