@@ -29,6 +29,9 @@ for (const m of MAP_IDS) for (const sp of SKY_SPEED_IDS) for (const c of ['keys'
    ^dd_(pine|gulch|arena|country|town)_(regular|fast|mega)_(keys|touch)$. */
 const DD_TIME_COLLS = [];
 for (const t of ['pine', 'gulch', 'arena', 'country', 'town']) for (const sp of ['regular', 'fast', 'mega']) for (const c of ['keys', 'touch']) DD_TIME_COLLS.push('dd_' + t + '_' + sp + '_' + c);
+// Operation Bot Nap's time collections (twelve mission slots, as in isBnTimes in firestore.rules): the same pilot again
+const BN_TIME_COLLS = [];
+for (let m = 1; m <= 12; m++) for (const d of ['spy', 'soldier', 'special']) for (const c of ['keys', 'touch']) BN_TIME_COLLS.push('bn_m' + m + '_' + d + '_' + c);
 const planeName = id => (PLANES.find(p => p.id === id) || { name: '' }).name;
 
 /* ---------- ghost replays ----------
@@ -256,6 +259,7 @@ async function skySelfTest(x) {
   ok('A slower time can\'t replace a faster one', await denied(fsCommit(A, [wSet(P.time(E, coll, pid), tdata(120000))])));
   // the shared rules still serve Dust Devil MX for the same pilot (removed by the moderator cleanup)
   ok('Dust Devil MX times still work for the same pilot', await allowed(fsCommit(A, [wCreate(P.time(E, 'dd_pine_regular_keys', pid), { n: name, g: gid, t: 120000, pl: 'bike', d, v: 9 })])));
+  ok('Operation Bot Nap times still work for the same pilot', await allowed(fsCommit(A, [wCreate(P.time(E, 'bn_m1_spy_keys', pid), { n: name, g: gid, t: 60000, d, v: 1 })])));
   ok('A stranger can\'t write a challenge as someone else', await denied(fsCommit(C, [wCreate(P.ch(randId(20)), { by: pid, n: name, map: 'canyon', sp: 'regular', pl: 'racer', ctl: 'keys', t: 100000, pen: 0, g: '1:', d, v: 1 })])));
 }
 
@@ -279,17 +283,17 @@ olInit({
     pairwait: '<p>On the device you already play on, open <b>My pilot</b> here (or <b>My rider</b> in Dust Devil MX), tap <b>Link another device</b> and type this code:</p>',
     delTip: 'Remove this pilot, its times and its challenges in every game',
     linkdev: '<p>On the new device, open Sky Spangled or Dust Devil MX, tap <b>I already have a pilot</b> (or <b>I already have a name</b>), then <b>Get a pairing code</b>. Type the code it shows:</p>',
-    del: me => '<p>Delete <b>' + escapeHtml(me.name) + '</b>? This removes the name, its best times on every board and its challenges, in every game (Sky Spangled and Dust Devil MX) and on every device. It can\'t be undone.</p>'
+    del: me => '<p>Delete <b>' + escapeHtml(me.name) + '</b>? This removes the name, its best times on every board and its challenges, in every game (Sky Spangled, Dust Devil MX and Operation Bot Nap) and on every device. It can\'t be undone.</p>'
   },
   olKey: 'skyspangled.online.v1',
-  importKeys: ['dustdevilmx.online.v1'],                  // Dust Devil MX on the same web address: same device sign-in, same pilots
+  importKeys: ['dustdevilmx.online.v1', 'operationbotnap.online.v1'],   // our other games on the same web address: same device sign-in, same pilots
   importChallenges: [['dustdevilmx.online.v1', 'chd']],   // its challenge ids, so a delete here clears them too
   configDoc: 'app',
   chColl: 'ch',
   otherChColls: ['chd'],
   timesColl: skyTimesColl,
   ownTimeColls: () => SKY_TIME_COLLS,
-  otherTimeColls: DD_TIME_COLLS,
+  otherTimeColls: DD_TIME_COLLS.concat(BN_TIME_COLLS),
   isOwnTimeColl: c => SKY_TIMES_RE.test(c),
   timeData: (e, me) => ({ n: me.name, g: me.gid, t: e.t, pen: e.pen, pl: e.pl, d: e.d, v: verNum() }),
   rowNote: r => planeName(r.pl),

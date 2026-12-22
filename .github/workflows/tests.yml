@@ -1,0 +1,45 @@
+# Runs the whole release check (arcade-online/kit/release.py) on every push and pull request:
+# builds the offline file and web copy, then the game, keyboard, phone, tablet, online and red-team tests.
+# It never deploys. The pass/fail table shows on the run's summary page; logs are attached to the run.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  release-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: sky-spangled, fetch-depth: 0 }
+      - name: Clone arcade-online dust-devil-mx (the same branch name when it exists, so linked changes test together; else main)
+        run: |
+          B="${{ github.head_ref || github.ref_name }}"
+          for r in arcade-online dust-devil-mx; do
+            git clone -q https://github.com/dirtMXflight/$r.git $r
+            if git -C $r fetch -q origin "$B" 2>/dev/null; then git -C $r checkout -q FETCH_HEAD; echo "$r: branch $B"; else echo "$r: main"; fi
+          done
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install Playwright (uses the runner's Chrome)
+        run: |
+          pip install playwright pillow
+          if [ ! -x /usr/bin/google-chrome ]; then python -m playwright install --with-deps chromium; fi
+      - name: Release check
+        working-directory: sky-spangled
+        env:
+          # keyboard play is compared with the branch this change goes into (or the commit before, on main)
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.ref == 'refs/heads/main' && 'HEAD~1' || 'origin/main') }}
+        run: python3 ../arcade-online/kit/release.py --check-committed --baseline "$BASE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-logs
+          path: |
+            sky-spangled/build/logs/
+            sky-spangled/build/release-report.md

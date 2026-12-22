@@ -1,5 +1,7 @@
 # Online playbook: what Sky Spangled learned (v1 to v14), and what Dust Devil MX added (v9)
 
+> **Releasing a game?** Read [arcade-online/RELEASE.md](https://github.com/dirtMXflight/arcade-online/blob/main/RELEASE.md) first. It's one command plus a short checklist. This playbook is background: open the section you need, not the whole file.
+
 This is for anyone building another game on the same online setup, starting with Dust Devil MX. It covers how the online parts work, the rules every game on the shared backend must follow, and the phone, testing and deployment lessons that took many rounds to get right.
 
 Source of truth for the code: `src/` in this repo. `src/g5_online.js` is the whole online client. `src/firestore.rules.in` holds the database rules, and `build.py` fills in the pilot-name pattern.
@@ -91,7 +93,7 @@ config/ddmx                      Dust Devil MX minVer
 - **Race test:** every track × every class with an autopilot. All racers must finish, NaN count 0, and penalties near 0.
 - **Phone test:** about 10 real phone sizes in portrait and landscape (including iPhone inside the Claude app, about 852×260), in race, free and cockpit modes. Fail on overlapping HUD boxes, anything off screen, or the vehicle covered.
 - **Tablet test:** iPad mini/Pro and Galaxy/Fire tablets. Touch detected, no sideways tip, no horizontal scroll.
-- **Online test against `tests/mockfb.js`:** a local Firebase stand-in that mirrors the rules in JavaScript and counts lookups without caching. The Firebase emulator download is blocked in the Claude workspace, so this is the substitute. Keep the mock in step with the rules whenever either changes. It reads the name pattern from the built rules file. Paths in the tests are hardcoded to `/home/claude/build` and `/home/claude/tests`, so adjust them.
+- **Online test against the Firebase mock** (now `arcade-online/kit/mockfb.js`, the only copy): a local Firebase stand-in that mirrors the rules in JavaScript and counts lookups without caching. The Firebase emulator download is blocked in the Claude workspace, so this is the substitute. Keep the mock in step with the rules whenever either changes. It reads the name pattern from the built rules file. Paths in the tests are hardcoded to `/home/claude/build` and `/home/claude/tests`, so adjust them.
 - **Red team:** a hacked client writing directly to the database (rude or real names, HTML names, times without membership, fake names on times, too-fast times, odd collection names, joining other pilots, guessed boards, listing pilots, keys or boards, private records, device-count tricks, renames, `minVer` writes, deleting other people's data, huge ghosts, no auth), plus booby-trapped challenge links and tips on touch. Every hacked write must be refused; only the legit claim, join and post are allowed.
 - **Live check after deploy:** anonymous sign-up works, Everyone board readable, a rude name refused, the pilot list refused, and the moderator self-test all PASS.
 
@@ -241,7 +243,7 @@ One page that lists the games from `games.json` (adding a game is one entry plus
 2. **Done (Sky v17, Dust Devil v11).** A "More games" link in each menu goes to Launch Pad. On the live web copy it opens in the same tab; in the offline file and the artifact it opens a new tab.
 3. Optional: a Launch Pad sign-in the games could import, so leaders show before a first race. That needs an `online_core.js` change and both games' suites passing.
 
-Test for both: `tests/t_launchlink.py sky|dd OFFLINE_FILE WEB_URL` (maps, hostile values, favorite unchanged, link, no network offline, 14 screen sizes).
+Test for both: `arcade-online/kit/t_launchlink.py` (run by `kit/release.py`) (maps, hostile values, favorite unchanged, link, no network offline, 14 screen sizes).
 
 **Live after Sky v17 / Dust Devil v11 (Dec 21, 2026):** Sky's self-test passed 28/28 and Dust Devil's 37/37. `config/app` minVer is 17 and `config/ddmx` minVer is 11.
 
@@ -262,9 +264,34 @@ Test: `tests/t_playnow.py WEB_URL OFFLINE_FILE` (in both games): 6 sizes, from d
 ### Lessons
 
 - **Design for where a new player lands, not for the menu.** Every first-time player sees the screen right after the name picker. Its first button should be the thing they came to do.
-- **In Sky, `t_online.py` and `t_redteam.py` are the old v12 tests** and fail against the v14+ screens. The current ones are `t_online14.py` (84 checks) and `t_redteam14.py` (45). Run those.
-- **Dust Devil's `t_offline.py` needs v8** at `/home/claude/scratch/versions/Dust Devil MX v8.html`. Project files have a copy under `Moved chats/Dust Devil MX-…/`.
+- *(Out of date since section 12: the old v12 tests are deleted, and Sky's current suites are now named `t_online.py`, `t_redteam.py` and `t_shared.py`.)*
+- *(Out of date since section 12: `t_offline.py` no longer needs v8. The keyboard check compares with the previous release instead.)*
 - **To build the previous release for keyboard checks**, use `git worktree add /tmp/old origin/main`, then `git show origin/main:online_core.js` from arcade-online, and build with `--core` pointing at that file.
 - **The built-in browser may have no pilot**, so live checks there read the version, the core stamp, the Everyone board and a refused pilot list without claiming a name. The full check is still the moderator self-test.
 
 **Live after Sky v18 / Dust Devil v12 (Dec 21, 2026):** Sky's self-test passed 28/28 and Dust Devil's 37/37. `config/app` minVer is 18 and `config/ddmx` minVer is 12.
+
+## 12. One-command releases and the shared test kit (Dec 21, 2026)
+
+Releases now follow [arcade-online/RELEASE.md](https://github.com/dirtMXflight/arcade-online/blob/main/RELEASE.md). `python3 ../arcade-online/kit/release.py --bump "..."` bumps the version, builds both copies, runs every test the game lists in its `release.json` and prints the pass/fail table. GitHub Actions runs the same check on every pull request and push to `main` in both games, and the arcade-online **both games** workflow runs both games' checks against any core or kit change. No gameplay, core or rule change.
+
+**Where things live now**
+
+| Piece | Home |
+|---|---|
+| Release runner, Python helpers, phone and tablet sizes, layout and keyboard checks | `arcade-online/kit/` (`release.py`, `arcadetest.py`) |
+| Firebase mock | `arcade-online/kit/mockfb.js`, the only copy |
+| Shared tests: Play now, Launch Pad links, shared red team | `arcade-online/kit/t_*.py` |
+| Each game's own tests (race, keyboard, phone, tablet, online, own red team) | the game's `tests/`, listed in its `release.json` |
+| Database rules | still `src/firestore.rules.in` here |
+
+Sky's suites are now `t_online.py` (84), `t_redteam.py` (45) and `t_shared.py` (45). The old v12 tests, one-off version tests and committed screenshots are gone (still in git history, e.g. `git show aa40566:tests/t_upgrade16.py` for the screen-comparison method).
+
+### Lessons
+
+- **The keyboard check compares with the live release**, not a hand-picked old version: `git show origin/main:index.html` against the new `index.html`, both opened from disk with `online-config.js` refused so they run offline. A 0.1% change to the physics step fails all 8 Sky runs, so it's sensitive enough.
+- **A test that only prints can't gate a release.** Sky's tablet, phone and race tests printed results with no exit code. Every test now exits 1 on any failure, and the runner reads the exit code, not the text.
+- **Count check lines exactly.** `FAILS: []` at the end of a test starts with "FAIL". Count `PASS ` and `FAIL ` with the space.
+- **Some shared reads are allowed on purpose.** Listing a board's members and reading a recovery key by hash both need the secret code, because the ids are its hash. The shared red team marks those as legit. It also records that a pilot's own devices may store any board ids in their private board list (`ownPrivAnyIds`): harmless to others, but the rules don't check the format.
+- **Pre-cloned repos can have stale remote refs.** Run `git fetch origin` before comparing with `origin/main`.
+- **Keep ports to one runner at a time.** Both games use 9150 and 9160. The runner refuses to start if they're busy and stops its own servers by PID.
