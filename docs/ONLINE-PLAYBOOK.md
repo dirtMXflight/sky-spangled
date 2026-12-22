@@ -313,3 +313,6 @@ Repo: https://github.com/dirtMXflight/operation-bot-nap · Live: https://dirtmxf
 - **GitHub Pages can't be switched on through the API from the Claude workspace.** Use Settings > Pages in the built-in browser: Deploy from a branch, `main`, `/ (root)`, Save.
 - **Two games can be tested at once** if each has its own network (`unshare -n`, then bring up `lo`), so ports 9150 and 9160 don't clash.
 - **Artifact publishing refuses files under `/tmp`.** Send them from the game's `build/` folder.
+- **The moderator sign-in lasts only for that open page.** The owner signs in once per game, in separate tabs, and the tabs must stay open until minVer is set.
+
+**Live after Bot Nap v1 / Sky v19 / Dust Devil v13 (Dec 22, 2026):** self-tests passed 34/34, 29/29 and 38/38. minVer is 1 (`config/botnap`), 19 (`config/app`) and 13 (`config/ddmx`).
