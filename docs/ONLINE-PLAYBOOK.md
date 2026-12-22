@@ -38,6 +38,8 @@ config/app                       Sky Spangled minVer
 boards/{b}/dd_<track>_<speed>_<keys|touch>/{p} Dust Devil MX best times {n, g, t, pl (vehicle), d, v}
 chd/{id}                         Dust Devil MX challenges {by, n, trk, sp, pl, ctl, t, g (ghost), d, v}
 config/ddmx                      Dust Devil MX minVer
+boards/{b}/bn_m<1-12>_<spy|soldier|special>_<keys|touch>/{p} Operation Bot Nap best times {n, g, t, d, v}
+config/botnap                    Operation Bot Nap minVer
 ```
 
 ### Rules for any new game on this backend
@@ -295,3 +297,19 @@ Sky's suites are now `t_online.py` (84), `t_redteam.py` (45) and `t_shared.py` (
 - **Some shared reads are allowed on purpose.** Listing a board's members and reading a recovery key by hash both need the secret code, because the ids are its hash. The shared red team marks those as legit. It also records that a pilot's own devices may store any board ids in their private board list (`ownPrivAnyIds`): harmless to others, but the rules don't check the format.
 - **Pre-cloned repos can have stale remote refs.** Run `git fetch origin` before comparing with `origin/main`.
 - **Keep ports to one runner at a time.** Both games use 9150 and 9160. The runner refuses to start if they're busy and stops its own servers by PID.
+
+## 13. Operation Bot Nap, the third game (v1, with Sky v19 and Dust Devil v13, Dec 22, 2026)
+
+Repo: https://github.com/dirtMXflight/operation-bot-nap · Live: https://dirtmxflight.github.io/operation-bot-nap/
+
+`online_core.js` 1.2 took a game that isn't a race with no change: the core's "map" slot is the mission and its "speed" slot is the difficulty. Mouse play counts as `keys`, so it lands on the Laptop tab.
+
+### Lessons
+
+- **Reserve room in the rules.** The rules allow missions 1 to 12 from day one, so a new mission needs no database change. Never reuse a mission number: its times are stored under it.
+- **Every game has to know every other game's time collections**, or deleting a pilot leaves times behind. A fourth game means a small release of all three (`otherTimeColls` in each adapter).
+- **Publish rules before merging the games.** The additions are ignored by the old versions, so the order is safe. Compare the console text with git first, insert only the new lines, and publish only if the fingerprint matches the file built from git.
+- **Watch class names on `body`.** The core skips press-and-hold tips inside anything with class `touch`. A game that puts `touch` on `body` loses every tip. Bot Nap uses `thumbs`.
+- **GitHub Pages can't be switched on through the API from the Claude workspace.** Use Settings > Pages in the built-in browser: Deploy from a branch, `main`, `/ (root)`, Save.
+- **Two games can be tested at once** if each has its own network (`unshare -n`, then bring up `lo`), so ports 9150 and 9160 don't clash.
+- **Artifact publishing refuses files under `/tmp`.** Send them from the game's `build/` folder.
