@@ -240,7 +240,7 @@ body[data-ctl="touch"] #pens div{font-size:18px}
   .keys{font-size:14px;margin:0 0 12px}
   .prog{font-size:13px!important;margin:0 0 10px!important}
   .ctl{font-size:17px;padding:8px}
-  #start{position:sticky;bottom:0;margin:0 -14px;width:calc(100% + 28px);padding:12px;z-index:2}
+  .card .startrow{gap:0;position:sticky;bottom:0;margin:0 -14px;z-index:2} .startrow .go{padding:12px}
   #results .card,#records .card{padding-bottom:14px}
 }
 /* pilot names, records, power-ups switch */
@@ -287,6 +287,10 @@ kbd{display:inline-block;min-width:16px;padding:1px 6px;margin:0 3px 2px 0;borde
 .go.danger,.go.ghost.danger{border-color:var(--accent);color:#ffb3b6}
 .go.danger:not(.ghost){background:var(--accent);color:#fff}
 a.go{display:block;text-align:center;text-decoration:none;box-sizing:border-box}
+/* the way back to the arcade sits next to Start */
+.startrow{display:flex;gap:8px}
+#start{flex:1 1 auto;width:auto;min-width:0}
+.go.more{flex:none;width:auto;font-size:20px;padding:12px 18px;display:grid;place-items:center;white-space:nowrap;background:var(--gold);color:#1a1f3a}
 .chbanner,.updbanner{margin:0 0 14px;padding:10px 12px;background:var(--opt);border-left:4px solid var(--gold);font-size:16px}
 .chrow{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .ronline{margin:-6px 0 14px;font-size:15px;color:var(--muted)}
