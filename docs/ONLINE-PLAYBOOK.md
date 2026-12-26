@@ -351,3 +351,13 @@ A game-only release: no change to the database rules, the shared layer or Launch
 - **The claude.ai copy can't read motion.** Tilt to aim works on the website only, and the setting says so when no readings arrive.
 
 **Live after Bot Nap v4 (Dec 22, 2026):** self-test passed, all 34 checks (earlier counts of 35 included the summary line). `config/botnap` minVer is 4.
+
+## 17. Bot Nap v5, Save the Library, with Launch Pad v6 (Dec 26, 2026)
+
+A new mission plus three lines in Launch Pad's `games.json`. No change to the database rules or the shared layer.
+
+- **Prove the puzzle can be solved, and can't be skipped.** The test turns every mirror through all four positions from nine spots around its floor ring: exactly one position must light the lamp. It also checks that no lamp can be hit straight from anywhere you can walk.
+- **Shared code changed? Replay the old missions against the last release.** The laser now follows bounces in every level. The same seeded stand-in players ran the four older missions on v4 and v5, and all 96 results had to match exactly. That is stronger than "still winnable".
+- **Two buttons in one spot need care.** The stand-in tapped the mirror button on every frame and never stopped turning it. Kids will tap fast too, so a mirror that has lit its lamp stays put.
+- **A new HUD bar needs the smallest phone.** The Noise bar made five rows, which ran into the Sneak button at 667x375. Short job names matter as well: they share the top line with the bars on an upright phone.
+- **Launch Pad reads grow by six per mission.** Each mission adds three difficulties times two lists. It is 34 small reads per visit now, and Launch Pad's test counts them, so update that number with each mission.
